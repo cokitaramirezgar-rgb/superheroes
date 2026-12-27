@@ -74,6 +74,9 @@ public final class Zatanna {
         NeoForge.EVENT_BUS.addListener(Zatanna::onSpellCommand);
         NeoForge.EVENT_BUS.addListener(Skills::onCommands);
         NeoForge.EVENT_BUS.addListener(Mind::onCommands);
+        NeoForge.EVENT_BUS.addListener(ClassTraits::onTick);
+        NeoForge.EVENT_BUS.addListener(ClassTraits::onIncoming);
+        NeoForge.EVENT_BUS.addListener(ClassTraits::onHit);
         NeoForge.EVENT_BUS.addListener(Powers::onServerTick);
         NeoForge.EVENT_BUS.addListener(Powers::onServerStopping);
         NeoForge.EVENT_BUS.addListener(Skills::onTick);

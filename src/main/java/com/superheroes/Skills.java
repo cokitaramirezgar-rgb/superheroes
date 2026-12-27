@@ -31,7 +31,8 @@ public final class Skills {
     }
 
     public static int maxEnergy(ServerPlayer player) {
-        return has(player, Skill.BATERIA) || has(player, Skill.RESERVA) || has(player, Skill.BATERIA_T) ? 150 : 100;
+        return has(player, Skill.BATERIA) || has(player, Skill.RESERVA) || has(player, Skill.BATERIA_T)
+                || has(player, Skill.VETA) || has(player, Skill.PILA) || has(player, Skill.HAMBRE) ? 150 : 100;
     }
 
     public static int energy(ServerPlayer player) {
@@ -55,7 +56,8 @@ public final class Skills {
 
     /** Comprueba desbloqueo, enfriamiento y energia. Avisa si algo falta. */
     public static boolean ready(ServerPlayer player, Skill skill) {
-        if (!has(player, skill)) Extras.say(player, skill.title + " está bloqueada (K)");
+        if (ClassTraits.blocked(player)) Extras.say(player, "Tus poderes están saturados");
+        else if (!has(player, skill)) Extras.say(player, skill.title + " está bloqueada (K)");
         else if (wait(player, skill) > 0) Extras.say(player, "Espera " + (wait(player, skill) / 20 + 1) + " s");
         else if (energy(player) < skill.cost) Extras.say(player, "Te falta energía");
         else return true;
@@ -114,10 +116,13 @@ public final class Skills {
         updateGlow(player, hero.equals("magi") && (player.getAbilities().flying || Extras.dark(player)));
         if (hero.isEmpty() || player.tickCount % 4 != 0) return;
 
-        if (!OpticBlast.isBusy(player)) {
+        // Debilidad de Geokinetic: en el aire recarga la mitad
+        boolean airborne = hero.equals("geokinetic") && !player.onGround() && player.tickCount % 8 == 0;
+        if (!OpticBlast.isBusy(player) && !airborne) {
             boolean sun = has(player, Skill.SOLAR) && player.level().isDay()
                     && player.level().canSeeSky(player.blockPosition());
-            boolean fast = sun || has(player, Skill.FLUJO) || has(player, Skill.RECARGA);
+            boolean fast = sun || has(player, Skill.FLUJO) || has(player, Skill.RECARGA)
+                    || has(player, Skill.DINAMO) || has(player, Skill.METABOLISMO);
             setEnergy(player, energy(player) + (fast ? 2 : 1));
         }
         if (player.fallDistance > 3 && has(player, Skill.LEVITACION)) {

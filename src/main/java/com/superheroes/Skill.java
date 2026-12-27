@@ -62,7 +62,31 @@ public enum Skill {
     VIAJERO("chronoguard", "Viajero experto", "Pasiva: todas las épocas y menos espera", 0, 0, BATERIA_T, 0, 2, Items.RECOVERY_COMPASS),
     SAQUEO("chronoguard", "Cazador de reliquias", "Pasiva: más recursos de cada época", 0, 0, VIAJERO, 0, 3, Items.BRUSH),
     RECARGA("chronoguard", "Recarga cuántica", "Pasiva: recargas el doble", 0, 0, ESTASIS, 2, 1, Items.GLOWSTONE_DUST),
-    ESCUDO_AUTO("chronoguard", "Escudo automático", "Pasiva: te protege con poca vida", 0, 0, RECARGA, 2, 2, Items.SHIELD);
+    ESCUDO_AUTO("chronoguard", "Escudo automático", "Pasiva: te protege con poca vida", 0, 0, RECARGA, 2, 2, Items.SHIELD),
+    CORAZA("geokinetic", "Coraza pétrea (G)", "Armadura de piedra temporal", 30, 20, ROCA, -2, 1, Items.COBBLED_DEEPSLATE),
+    AGARRE("geokinetic", "Agarre de tierra (V)", "Atrapa los pies de los enemigos", 35, 15, CORAZA, -2, 2, Items.HANGING_ROOTS),
+    TERREMOTO("geokinetic", "Terremoto (R)", "Sacude una gran área", 100, 60, AGARRE, -2, 3, Items.NETHERITE_PICKAXE),
+    SENTIDO("geokinetic", "Sentido mineral", "Agachado: localiza el mineral cercano", 0, 0, MURO, 0, 1, Items.DIAMOND_ORE),
+    DOMINIO("geokinetic", "Dominio de la tierra", "+25% de daño sobre terreno natural", 0, 0, SENTIDO, 0, 2, Items.GRASS_BLOCK),
+    PIEL("geokinetic", "Piel de granito", "-20% de daño sobre terreno natural", 0, 0, DOMINIO, 0, 3, Items.GRANITE),
+    VETA("geokinetic", "Veta profunda", "+50 de energía", 0, 0, SISMO, 2, 1, Items.EMERALD_BLOCK),
+    CANTERO("geokinetic", "Manos de cantero", "Picas más rápido", 0, 0, VETA, 2, 2, Items.GOLDEN_PICKAXE),
+    PROPULSOR("technocrat", "Propulsor (G)", "Impulso hacia donde miras", 20, 5, DARDO, -2, 1, Items.FIREWORK_ROCKET),
+    TORRETA("technocrat", "Torreta (V)", "Dispara sola durante 20 s", 40, 30, PROPULSOR, -2, 2, Items.DISPENSER),
+    SOBRECARGA("technocrat", "Sobrecarga (R)", "Despliega tres torretas y te acelera", 100, 90, TORRETA, -2, 3, Items.BEACON),
+    MODULAR("technocrat", "Arsenal modular", "Las torretas duran el doble", 0, 0, GRANADA, 0, 1, Items.CRAFTING_TABLE),
+    NANOBOTS("technocrat", "Nanobots", "Reparan tu armadura poco a poco", 0, 0, MODULAR, 0, 2, Items.IRON_NUGGET),
+    PILA("technocrat", "Pila de reserva", "+50 de energía", 0, 0, NANOBOTS, 0, 3, Items.COPPER_BLOCK),
+    DINAMO("technocrat", "Dinamo", "Recargas el doble", 0, 0, GANCHO, 2, 1, Items.LIGHTNING_ROD),
+    AMORTIGUADOR("technocrat", "Amortiguadores", "Sin daño por caída", 0, 0, DINAMO, 2, 2, Items.IRON_BOOTS),
+    ESTALLIDO("siphon", "Estallido (G)", "Libera la carga almacenada", 15, 8, DRENAR, -2, 1, Items.FIRE_CHARGE),
+    REPARTIR("siphon", "Vida compartida (V)", "Drena y cura a los jugadores cercanos", 35, 20, ESTALLIDO, -2, 2, Items.GOLDEN_APPLE),
+    ASIMILAR("siphon", "Asimilación (R)", "Activa los rasgos de tu registro", 80, 90, REPARTIR, -2, 3, Items.DRAGON_BREATH),
+    KINETICA("siphon", "Absorción cinética", "El daño recibido se vuelve carga", 0, 0, ROBAR, 0, 1, Items.SHIELD),
+    REGISTRO("siphon", "Registro", "Drenar guarda el rasgo de la criatura", 0, 0, KINETICA, 0, 2, Items.WRITABLE_BOOK),
+    HAMBRE("siphon", "Hambre evolutiva", "+50 de energía", 0, 0, REGISTRO, 0, 3, Items.ROTTEN_FLESH),
+    TOQUE("siphon", "Toque sifón", "Tus golpes te curan", 0, 0, MIMETISMO, 2, 1, Items.WITHER_ROSE),
+    METABOLISMO("siphon", "Metabolismo", "Recargas el doble", 0, 0, TOQUE, 2, 2, Items.COOKED_BEEF);
 
     public final String hero, title, description;
     public final int cost, cooldown, col, row;

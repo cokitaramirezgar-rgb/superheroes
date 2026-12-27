@@ -55,6 +55,27 @@ public final class Powers {
         }
     }
     private static final List<Loop> LOOPS = new ArrayList<>();
+    private static final class Turret {
+        ServerPlayer owner;
+        ServerLevel level;
+        Vec3 at;
+        int ticks;
+    }
+    private static final List<Turret> TURRETS = new ArrayList<>();
+
+    private static void turret(ServerPlayer player, Vec3 at) {
+        Turret t = new Turret();
+        t.owner = player;
+        t.level = player.serverLevel();
+        t.at = at;
+        t.ticks = Skills.has(player, Skill.MODULAR) ? 800 : 400;
+        // Limite de tres torretas por jugador
+        while (TURRETS.stream().filter(o -> o.owner == player).count() >= 3) {
+            TURRETS.remove(TURRETS.stream().filter(o -> o.owner == player).findFirst().orElseThrow());
+        }
+        TURRETS.add(t);
+    }
+
     private static final List<Portal> PORTALS = new ArrayList<>();
     private static final List<Wall> WALLS = new ArrayList<>();
     private static final List<Grenade> GRENADES = new ArrayList<>();
@@ -81,6 +102,7 @@ public final class Powers {
         }
         Skills.setEnergy(player, Skills.energy(player) - skill.cost);
         Skills.cooldown(player, skill, skill.cooldown);
+        ClassTraits.used(player);
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.EVOKER_CAST_SPELL,
                 SoundSource.PLAYERS, 1.0F, 1.2F);
     }
@@ -185,7 +207,8 @@ public final class Powers {
                 if (target == null) return false;
                 line(player, target, ParticleTypes.DAMAGE_INDICATOR);
                 hit(player, target, 6);
-                player.heal(4);
+                player.heal(Skills.has(player, Skill.TOQUE) ? 6 : 4);
+                if (Skills.has(player, Skill.REGISTRO)) ClassTraits.record(player, target);
             }
             case ROBAR -> {
                 if (target == null) return false;
@@ -245,6 +268,71 @@ public final class Powers {
             case REBOBINADO -> {
                 return Continuum.revert(player);
             }
+            case CORAZA -> {
+                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 400, 2));
+                player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 0));
+                burst(level, player.position(),
+                        new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE.defaultBlockState()), 100);
+            }
+            case AGARRE -> {
+                var targets = around(player, 9).stream().filter(LivingEntity::onGround).toList();
+                if (targets.isEmpty()) return false;
+                for (LivingEntity e : targets) {
+                    e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 9));
+                    push(e, 0, 0, 0);
+                    burst(level, e.position(),
+                            new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DIRT.defaultBlockState()), 30);
+                }
+            }
+            case TERREMOTO -> {
+                if (!player.onGround()) return false;
+                for (LivingEntity e : around(player, 16)) {
+                    if (!e.onGround()) continue;
+                    hit(player, e, 14);
+                    e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 2));
+                    push(e, 0, 0.9, 0);
+                }
+                for (int r = 3; r <= 15; r += 3) {
+                    for (int i = 0; i < 36; i++) {
+                        double a = Math.PI * 2 * i / 36;
+                        level.sendParticles(ParticleTypes.EXPLOSION, player.getX() + Math.cos(a) * r,
+                                player.getY() + 0.2, player.getZ() + Math.sin(a) * r, 1, 0, 0, 0, 0);
+                    }
+                }
+            }
+            case PROPULSOR -> {
+                if (player.hasEffect(Extras.INCAPACITY)) return false;
+                Vec3 look = player.getLookAngle().scale(1.6);
+                push(player, look.x, look.y + 0.4, look.z);
+                player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40));
+                burst(level, player.position(), ParticleTypes.FLAME, 30);
+            }
+            case TORRETA -> turret(player, player.position().add(0, 1.2, 0));
+            case SOBRECARGA -> {
+                for (int i = 0; i < 3; i++) {
+                    double a = Math.PI * 2 * i / 3;
+                    turret(player, player.position().add(Math.cos(a) * 2, 1.2, Math.sin(a) * 2));
+                }
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 400, 1));
+            }
+            case ESTALLIDO -> {
+                int charge = Zatanna.tag(player).getInt("carga");
+                if (charge <= 0) return false;
+                for (LivingEntity e : around(player, 6)) hit(player, e, 4 + charge / 5.0F);
+                Zatanna.tag(player).putInt("carga", 0);
+                burst(level, player.position(), ParticleTypes.EXPLOSION, 20);
+            }
+            case REPARTIR -> {
+                if (target == null) return false;
+                line(player, target, ParticleTypes.HEART);
+                hit(player, target, 8);
+                for (var ally : level.players()) {
+                    if (ally.distanceTo(player) <= 10) ally.heal(6);
+                }
+            }
+            case ASIMILAR -> {
+                return ClassTraits.assimilate(player);
+            }
             default -> {
                 return false;
             }
@@ -273,7 +361,7 @@ public final class Powers {
     }
 
     private static void hit(ServerPlayer player, LivingEntity target, float damage) {
-        target.hurt(player.damageSources().playerAttack(player), damage);
+        target.hurt(player.damageSources().playerAttack(player), damage * ClassTraits.power(player));
     }
 
     private static void push(LivingEntity e, double x, double y, double z) {
@@ -309,6 +397,23 @@ public final class Powers {
                 burst((ServerLevel) loop.target.level(), loop.at, ParticleTypes.REVERSE_PORTAL, 20);
             }
             return --loop.ticks <= 0;
+        });
+        TURRETS.removeIf(t -> {
+            if (t.ticks % 4 == 0) t.level.sendParticles(ParticleTypes.ELECTRIC_SPARK, t.at.x, t.at.y, t.at.z, 4, 0.2, 0.2, 0.2, 0);
+            if (t.ticks % 20 == 0) {
+                var enemies = t.level.getEntitiesOfClass(LivingEntity.class, new AABB(t.at, t.at).inflate(10),
+                        e -> e instanceof net.minecraft.world.entity.monster.Enemy && e.isAlive());
+                if (!enemies.isEmpty()) {
+                    LivingEntity e = enemies.get(0);
+                    Vec3 step = e.getBoundingBox().getCenter().subtract(t.at);
+                    for (int i = 1; i < 20; i++) {
+                        Vec3 p = t.at.add(step.scale(i / 20.0));
+                        t.level.sendParticles(ParticleTypes.CRIT, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+                    }
+                    e.hurt(t.owner.damageSources().indirectMagic(t.owner, t.owner), 4.0F);
+                }
+            }
+            return --t.ticks <= 0 || t.owner.hasDisconnected() || t.owner.level() != t.level;
         });
         WALLS.removeIf(wall -> {
             if (--wall.ticks > 0) return false;
@@ -356,5 +461,6 @@ public final class Powers {
         PORTALS.clear();
         GRENADES.clear();
         LOOPS.clear();
+        TURRETS.clear();
     }
 }
