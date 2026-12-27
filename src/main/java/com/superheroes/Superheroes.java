@@ -27,9 +27,13 @@ public class Superheroes {
             }
         });
 
-        modBus.addListener((RegisterPayloadHandlersEvent event) ->
-                event.registrar("1").playToServer(BeamPayload.TYPE, BeamPayload.CODEC,
-                        (payload, context) -> OpticBlast.setFiring(context.player(), payload.firing())));
+        modBus.addListener((RegisterPayloadHandlersEvent event) -> {
+            var registrar = event.registrar("2");
+            registrar.playToServer(BeamPayload.TYPE, BeamPayload.CODEC,
+                    (payload, context) -> OpticBlast.onKey(context.player(), payload.mode(), payload.down()));
+            registrar.playToClient(BeamFxPayload.TYPE, BeamFxPayload.CODEC,
+                    (payload, context) -> ClientBeams.receive(payload));
+        });
 
         NeoForge.EVENT_BUS.addListener(OpticBlast::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(OpticBlast::onLogout);

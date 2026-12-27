@@ -2,5 +2,10 @@
   "item.superheroes.visor_ciclope": "Visor de Cyclops",
   "key.superheroes.rafaga": "Ráfaga óptica",
   "key.categories.superheroes": "Superhéroes",
-  "message.superheroes.energia": "Energía óptica: %s%%"
+  "message.superheroes.energia": "Energía óptica: %s%%",
+  "key.superheroes.potente": "Ráfaga potente",
+  "key.superheroes.amplio": "Ráfaga amplia",
+  "key.superheroes.ulti": "Ulti: descarga total",
+  "message.superheroes.espera": "Ulti lista en %s s",
+  "message.superheroes.sin_energia": "Necesitas la energía al 100%%"
 }

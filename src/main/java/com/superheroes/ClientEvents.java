@@ -14,27 +14,35 @@ import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = Superheroes.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientEvents {
-    private static final KeyMapping BEAM_KEY = new KeyMapping(
-            "key.superheroes.rafaga", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R,
-            "key.categories.superheroes");
+    // Mismo orden que BeamMode: normal, potente, amplio, ulti
+    private static final KeyMapping[] KEYS = {
+            key("rafaga", GLFW.GLFW_KEY_R),
+            key("potente", GLFW.GLFW_KEY_G),
+            key("amplio", GLFW.GLFW_KEY_V),
+            key("ulti", GLFW.GLFW_KEY_X)
+    };
+    private static final boolean[] WAS_DOWN = new boolean[KEYS.length];
 
-    private static boolean wasDown;
+    private static KeyMapping key(String name, int code) {
+        return new KeyMapping("key.superheroes." + name, InputConstants.Type.KEYSYM, code,
+                "key.categories.superheroes");
+    }
 
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
-        event.register(BEAM_KEY);
+        for (KeyMapping key : KEYS) event.register(key);
         NeoForge.EVENT_BUS.addListener(ClientEvents::onClientTick);
+        NeoForge.EVENT_BUS.addListener(ClientBeams::render);
     }
 
     private static void onClientTick(ClientTickEvent.Post event) {
-        if (Minecraft.getInstance().player == null) {
-            wasDown = false;
-            return;
-        }
-        boolean down = BEAM_KEY.isDown();
-        if (down != wasDown) {
-            wasDown = down;
-            PacketDistributor.sendToServer(new BeamPayload(down));
+        boolean inGame = Minecraft.getInstance().player != null;
+        for (int i = 0; i < KEYS.length; i++) {
+            boolean down = inGame && KEYS[i].isDown();
+            if (down != WAS_DOWN[i]) {
+                WAS_DOWN[i] = down;
+                if (inGame) PacketDistributor.sendToServer(new BeamPayload(i, down));
+            }
         }
     }
 }

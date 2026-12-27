@@ -2,5 +2,10 @@
   "item.superheroes.visor_ciclope": "Cyclops Visor",
   "key.superheroes.rafaga": "Optic Blast",
   "key.categories.superheroes": "Superheroes",
-  "message.superheroes.energia": "Optic energy: %s%%"
+  "message.superheroes.energia": "Optic energy: %s%%",
+  "key.superheroes.potente": "Power Blast",
+  "key.superheroes.amplio": "Wide Blast",
+  "key.superheroes.ulti": "Ultimate: Full Release",
+  "message.superheroes.espera": "Ultimate ready in %s s",
+  "message.superheroes.sin_energia": "You need 100%% energy"
 }
