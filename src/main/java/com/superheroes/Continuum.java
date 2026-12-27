@@ -13,6 +13,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -59,8 +65,13 @@ public final class Continuum {
     public static final DeferredHolder<EntityType<?>, EntityType<MindBody>> ECHO = ENTITIES.register("eco",
             () -> EntityType.Builder.of(MindBody::new, MobCategory.MISC).sized(0.6F, 1.95F).build("eco"));
 
-    private static final DeferredItem<Item> GEM = ITEMS.registerItem("gema_tiempo",
-            Continuum::gemItem, new Item.Properties().stacksTo(1));
+    static final DeferredItem<Item> GEM = ITEMS.registerItem("gema_tiempo",
+            AmuletItem::new, new Item.Properties().stacksTo(1).attributes(ItemAttributeModifiers.builder()
+                    // Protege como una pechera de hierro, para no perder armadura al llevarlo
+                    .add(Attributes.ARMOR, new AttributeModifier(ResourceLocation.fromNamespaceAndPath(
+                            Superheroes.MODID, "amuleto"), 6, AttributeModifier.Operation.ADD_VALUE),
+                            EquipmentSlotGroup.CHEST)
+                    .build()));
     private static final DeferredItem<Item> MODULE = ITEMS.registerItem("chrono_module",
             Continuum::moduleItem, new Item.Properties().stacksTo(1));
     // Recursos exclusivos de cada epoca
@@ -118,16 +129,6 @@ public final class Continuum {
 
     // ---------- Objetos ----------
 
-    private static Item gemItem(Item.Properties properties) {
-        return new Item(properties) {
-            @Override
-            public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-                if (player instanceof ServerPlayer server) useGem(server, this);
-                return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
-            }
-        };
-    }
-
     private static Item moduleItem(Item.Properties properties) {
         return new Item(properties) {
             @Override
@@ -146,11 +147,14 @@ public final class Continuum {
         };
     }
 
-    /** Agachado cambia de poder; de pie lo usa. */
-    private static void useGem(ServerPlayer player, Item gem) {
+    private static void useGem(ServerPlayer player, boolean change) {
+        boolean has = player.getItemBySlot(EquipmentSlot.CHEST).is(GEM.get())
+                || player.getMainHandItem().is(GEM.get()) || player.getOffhandItem().is(GEM.get());
+        if (!has || player.isSpectator()) return;
+        Item gem = GEM.get();
         var tag = Zatanna.tag(player);
         int mode = tag.getInt("gema");
-        if (player.isShiftKeyDown()) {
+        if (change) {
             mode = (mode + 1) % GEM_MODES.length;
             tag.putInt("gema", mode);
             say(player, "Gema del Tiempo: " + GEM_MODES[mode]);
@@ -181,14 +185,14 @@ public final class Continuum {
             player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 40, 3));
             cooldown = 20 * 20;
         }
-        player.getCooldowns().addCooldown(gem, cooldown);
+        player.getCooldowns().addCooldown(gem, Skills.has(player, Skill.MAESTRIA_GEMA) ? cooldown / 2 : cooldown);
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT,
                 SoundSource.PLAYERS, 1.0F, 1.6F);
         say(player, GEM_MODES[mode]);
     }
 
     /** Vuelve a la posicion, salud y hambre de hace 5 segundos. El inventario no cambia. */
-    private static boolean revert(ServerPlayer player) {
+    static boolean revert(ServerPlayer player) {
         Deque<Moment> history = HISTORY.get(player.getUUID());
         if (history == null || history.isEmpty()) return false;
         Moment past = null;
@@ -214,6 +218,7 @@ public final class Continuum {
 
     private static boolean unlocked(ServerPlayer player, Era era) {
         var tag = Zatanna.tag(player);
+        if (Skills.has(player, Skill.VIAJERO)) return true;
         return switch (era) {
             case MEDIEVAL -> tag.getBoolean("visit_PREHISTORIA") && tag.getBoolean("visit_ANTIGUEDAD");
             case FUTURO -> tag.getBoolean("visit_MEDIEVAL");
@@ -222,7 +227,7 @@ public final class Continuum {
     }
 
     /** Busca la superficie en las mismas coordenadas de otra epoca. */
-    private static Vec3 surface(ServerLevel level, int x, int z) {
+    static Vec3 surface(ServerLevel level, int x, int z) {
         level.getChunk(x >> 4, z >> 4);
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         if (y <= level.getMinBuildHeight() + 1) y = 70;
@@ -274,18 +279,65 @@ public final class Continuum {
         }
     }
 
+    static void freeze(Mob mob, int ticks) {
+        if (mob.isNoAi()) return;
+        Frozen frozen = new Frozen();
+        frozen.mob = mob;
+        frozen.ticks = ticks;
+        mob.setNoAi(true);
+        mob.getPersistentData().putBoolean("sh_detenido", true);
+        FROZEN.add(frozen);
+    }
+
+    /** Visita corta al pasado: a los 60 segundos regresas al punto de partida. */
+    static boolean shortRift(ServerPlayer player) {
+        var tag = Zatanna.tag(player);
+        Era from = Era.of(player.level());
+        if (from == null || tag.contains("brecha_fin")) return false;
+        Era[] past = {Era.PREHISTORIA, Era.ANTIGUEDAD, Era.MEDIEVAL};
+        Era to = past[player.getRandom().nextInt(past.length)];
+        if (to == from) to = Era.ACTUALIDAD;
+        ServerLevel target = player.server.getLevel(to.key());
+        if (target == null) return false;
+        tag.putString("brecha_era", from.name());
+        tag.putDouble("brecha_x", player.getX());
+        tag.putDouble("brecha_y", player.getY());
+        tag.putDouble("brecha_z", player.getZ());
+        tag.putLong("brecha_fin", player.server.overworld().getGameTime() + 1200);
+        arrive(player, target, surface(target, player.getBlockX(), player.getBlockZ()));
+        return true;
+    }
+
+    private static void endShortRift(ServerPlayer player) {
+        var tag = Zatanna.tag(player);
+        if (!tag.contains("brecha_fin")
+                || player.server.overworld().getGameTime() < tag.getLong("brecha_fin")
+                || Mind.inMind(player)) return;
+        Era from = Era.find(tag.getString("brecha_era"));
+        ServerLevel target = from == null ? null : player.server.getLevel(from.key());
+        tag.remove("brecha_fin");
+        if (target != null) {
+            arrive(player, target, new Vec3(tag.getDouble("brecha_x"), tag.getDouble("brecha_y"),
+                    tag.getDouble("brecha_z")));
+        }
+    }
+
     // ---------- Ritual ----------
 
     /** Devuelve true si la accion era del Continuum. */
     public static boolean onAction(ServerPlayer player, String action, String data) {
         UUID id = player.getUUID();
+        if (action.equals("gem")) {
+            useGem(player, data.equals("mode"));
+            return true;
+        }
         if (action.equals("travel")) {
             Era era = Era.find(data);
             boolean holding = player.getMainHandItem().is(MODULE.get()) || player.getOffhandItem().is(MODULE.get());
             if (era != null && holding && Zatanna.heroClass(player).equals("chronoguard") && unlocked(player, era)) {
                 if (player.getCooldowns().isOnCooldown(MODULE.get())) say(player, "El módulo se está recargando");
                 else {
-                    player.getCooldowns().addCooldown(MODULE.get(), 20 * 30);
+                    player.getCooldowns().addCooldown(MODULE.get(), Skills.has(player, Skill.VIAJERO) ? 20 * 10 : 20 * 30);
                     travel(player, era);
                 }
             }
@@ -368,6 +420,7 @@ public final class Continuum {
 
     private static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive()) return;
+        endShortRift(player);
         if (player.tickCount % 5 == 0) {
             Deque<Moment> history = HISTORY.computeIfAbsent(player.getUUID(), k -> new ArrayDeque<>());
             history.addLast(new Moment(player.level(), player.position(), player.getYRot(),
@@ -461,13 +514,17 @@ public final class Continuum {
 
     private static void onDeath(LivingDeathEvent event) {
         // Morir borra el historial: la Gema no sirve para deshacer una muerte
-        if (event.getEntity() instanceof ServerPlayer player) HISTORY.remove(player.getUUID());
+        if (event.getEntity() instanceof ServerPlayer player) {
+            HISTORY.remove(player.getUUID());
+            Zatanna.tag(player).remove("brecha_fin");
+        }
     }
 
     private static void onBreak(BlockEvent.BreakEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level) || event.getPlayer().isCreative()) return;
         Era era = Era.of(level);
-        if (era == null || era == Era.ACTUALIDAD || level.random.nextFloat() >= 0.04F) return;
+        if (era == null || era == Era.ACTUALIDAD || level.random.nextFloat() >= (event.getPlayer() instanceof ServerPlayer p
+                && Skills.has(p, Skill.SAQUEO) ? 0.12F : 0.04F)) return;
         if (!event.getState().is(BlockTags.BASE_STONE_OVERWORLD) && !event.getState().is(BlockTags.SAND)) return;
         Item item = switch (era) {
             case PREHISTORIA -> FOSSIL.get();

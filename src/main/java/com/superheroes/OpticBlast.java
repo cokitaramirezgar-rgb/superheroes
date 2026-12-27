@@ -60,7 +60,7 @@ public final class OpticBlast {
 
         // Las otras clases usan las mismas teclas: X, B y Z
         if (Powers.handles(player)) {
-            if (down) Powers.use(player, id == 0 ? 0 : id == 4 ? 1 : id == 5 ? 2 : -1);
+            if (down) Powers.use(player, new int[] {0, 3, 4, 5, 1, 2}[Math.clamp(id, 0, 5)]);
             return;
         }
 

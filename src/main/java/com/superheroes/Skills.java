@@ -31,7 +31,7 @@ public final class Skills {
     }
 
     public static int maxEnergy(ServerPlayer player) {
-        return has(player, Skill.BATERIA) ? 150 : 100;
+        return has(player, Skill.BATERIA) || has(player, Skill.RESERVA) || has(player, Skill.BATERIA_T) ? 150 : 100;
     }
 
     public static int energy(ServerPlayer player) {
@@ -117,7 +117,16 @@ public final class Skills {
         if (!OpticBlast.isBusy(player)) {
             boolean sun = has(player, Skill.SOLAR) && player.level().isDay()
                     && player.level().canSeeSky(player.blockPosition());
-            setEnergy(player, energy(player) + (sun ? 2 : 1));
+            boolean fast = sun || has(player, Skill.FLUJO) || has(player, Skill.RECARGA);
+            setEnergy(player, energy(player) + (fast ? 2 : 1));
+        }
+        if (player.fallDistance > 3 && has(player, Skill.LEVITACION)) {
+            player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 20, 0, true, false));
+        }
+        if (player.getHealth() < player.getMaxHealth() * 0.3F && has(player, Skill.ESCUDO_AUTO)
+                && wait(player, Skill.ESCUDO_AUTO) == 0) {
+            player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 200, 2));
+            cooldown(player, Skill.ESCUDO_AUTO, 20 * 60);
         }
         if (player.tickCount % 8 == 0) {
             PacketDistributor.sendToPlayer(player, new UiPayload("hud", energy(player) + "|"
@@ -146,6 +155,11 @@ public final class Skills {
     }
 
     public static void onIncoming(LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof ServerPlayer dodger && has(dodger, Skill.PREMONICION)
+                && event.getSource().getEntity() != null && dodger.getRandom().nextFloat() < 0.15F) {
+            event.setCanceled(true);
+            return;
+        }
         if (event.getEntity() instanceof ServerPlayer player && has(player, Skill.RESIST)
                 && (event.getSource().is(DamageTypes.MAGIC) || event.getSource().is(DamageTypes.INDIRECT_MAGIC))) {
             event.setAmount(event.getAmount() * 0.5F);

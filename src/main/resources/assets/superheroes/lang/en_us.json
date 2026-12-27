@@ -37,5 +37,7 @@
   "item.superheroes.reliquia": "Reliquia",
   "item.superheroes.sello_real": "Sello real",
   "item.superheroes.componente_futuro": "Componente futurista",
-  "entity.superheroes.eco": "Eco temporal"
+  "entity.superheroes.eco": "Eco temporal",
+  "key.superheroes.gema": "Use Time Gem",
+  "key.superheroes.gema_modo": "Switch Gem Power"
 }

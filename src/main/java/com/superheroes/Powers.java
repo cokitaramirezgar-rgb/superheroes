@@ -45,6 +45,16 @@ public final class Powers {
         Vec3 at;
         int ticks = 30;
     }
+    private static final class Loop {
+        final LivingEntity target;
+        final Vec3 at;
+        int ticks = 100;
+        Loop(LivingEntity target, Vec3 at) {
+            this.target = target;
+            this.at = at;
+        }
+    }
+    private static final List<Loop> LOOPS = new ArrayList<>();
     private static final List<Portal> PORTALS = new ArrayList<>();
     private static final List<Wall> WALLS = new ArrayList<>();
     private static final List<Grenade> GRENADES = new ArrayList<>();
@@ -61,6 +71,7 @@ public final class Powers {
         if (slot < 0 || !player.isAlive() || player.isSpectator() || player.hasEffect(Extras.POSSESSED)) return;
         List<Skill> mine = new ArrayList<>();
         for (Skill s : Skill.values()) if (s.hero.equals(Zatanna.heroClass(player))) mine.add(s);
+        if (slot >= mine.size()) return;
         Skill skill = mine.get(slot);
         if (!Skills.ready(player, skill)) return;
         // Solo se cobra si el poder tuvo efecto
@@ -197,6 +208,43 @@ public final class Powers {
                 player.addEffect(new MobEffectInstance(MobEffects.JUMP, 600, 1));
                 line(player, target, ParticleTypes.WITCH);
             }
+            case BRECHA -> {
+                return Continuum.shortRift(player);
+            }
+            case BUCLE -> {
+                if (target == null) return false;
+                LOOPS.add(new Loop(target, target.position()));
+                line(player, target, ParticleTypes.END_ROD);
+            }
+            case DETENCION -> {
+                var mobs = level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                        player.getBoundingBox().inflate(16), m -> m.isAlive() && !m.isNoAi());
+                if (mobs.isEmpty()) return false;
+                mobs.forEach(m -> Continuum.freeze(m, 160));
+                burst(level, player.position(), ParticleTypes.END_ROD, 200);
+            }
+            case SALTO -> {
+                if (player.hasEffect(Extras.INCAPACITY)) return false;
+                Vec3 look = player.getLookAngle();
+                // Busca el hueco libre mas lejano, hasta 10 bloques
+                for (double d = 10; d >= 2; d--) {
+                    Vec3 move = look.scale(d);
+                    if (level.noCollision(player, player.getBoundingBox().move(move))) {
+                        Vec3 to = player.position().add(move);
+                        player.teleportTo(to.x, to.y, to.z);
+                        player.fallDistance = 0;
+                        return true;
+                    }
+                }
+                return false;
+            }
+            case ACELERON -> {
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200, 2));
+                player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 200, 1));
+            }
+            case REBOBINADO -> {
+                return Continuum.revert(player);
+            }
             default -> {
                 return false;
             }
@@ -254,6 +302,14 @@ public final class Powers {
             travel(portal.level, portal.b, portal.a);
             return --portal.ticks <= 0;
         });
+        LOOPS.removeIf(loop -> {
+            if (!loop.target.isAlive()) return true;
+            if (loop.ticks % 20 == 0) {
+                loop.target.teleportTo(loop.at.x, loop.at.y, loop.at.z);
+                burst((ServerLevel) loop.target.level(), loop.at, ParticleTypes.REVERSE_PORTAL, 20);
+            }
+            return --loop.ticks <= 0;
+        });
         WALLS.removeIf(wall -> {
             if (--wall.ticks > 0) return false;
             remove(wall);
@@ -299,5 +355,6 @@ public final class Powers {
         WALLS.clear();
         PORTALS.clear();
         GRENADES.clear();
+        LOOPS.clear();
     }
 }

@@ -46,7 +46,23 @@ public enum Skill {
     GANCHO("technocrat", "Gancho (Z)", "Te impulsa hacia donde miras", 20, 4, null, 2, 0, Items.TRIPWIRE_HOOK),
     DRENAR("siphon", "Drenar vida (X)", "Daña de cerca y te cura", 20, 4, null, -2, 0, Items.REDSTONE),
     ROBAR("siphon", "Robar fuerza (B)", "Te apropias de la fuerza del objetivo", 35, 25, null, 0, 0, Items.IRON_SWORD),
-    MIMETISMO("siphon", "Mimetismo (Z)", "Copia rasgos y efectos del objetivo", 40, 30, null, 2, 0, Items.SPIDER_EYE);
+    MIMETISMO("siphon", "Mimetismo (Z)", "Copia rasgos y efectos del objetivo", 40, 30, null, 2, 0, Items.SPIDER_EYE),
+    BRECHA("aetherium", "Brecha corta (G)", "Visitas el pasado 60 s y regresas", 60, 120, LATIGO, -2, 1, Items.ENDER_PEARL),
+    BUCLE("aetherium", "Bucle temporal (V)", "El objetivo vuelve al mismo sitio 5 s", 30, 12, BRECHA, -2, 2, Items.COMPASS),
+    DETENCION("aetherium", "Detención total (R)", "Congela a todos los mobs cercanos", 100, 60, BUCLE, -2, 3, Items.NETHER_STAR),
+    MAESTRIA_GEMA("aetherium", "Guardián de la gema", "Pasiva: la Gema recarga en la mitad", 0, 0, PORTAL, 0, 1, Items.EMERALD),
+    RESERVA("aetherium", "Reserva arcana", "Pasiva: +50 de energía", 0, 0, MAESTRIA_GEMA, 0, 2, Items.AMETHYST_BLOCK),
+    PREMONICION("aetherium", "Premonición", "Pasiva: 15% de esquivar el daño", 0, 0, RESERVA, 0, 3, Items.SPYGLASS),
+    FLUJO("aetherium", "Flujo místico", "Pasiva: recargas el doble", 0, 0, ESCUDO, 2, 1, Items.GLOWSTONE_DUST),
+    LEVITACION("aetherium", "Levitación", "Pasiva: caes despacio", 0, 0, FLUJO, 2, 2, Items.FEATHER),
+    SALTO("chronoguard", "Salto temporal (G)", "Avanzas 10 bloques al instante", 20, 5, DESCARGA, -2, 1, Items.ENDER_PEARL),
+    ACELERON("chronoguard", "Acelerón (V)", "Velocidad y prisa durante 10 s", 35, 25, SALTO, -2, 2, Items.SUGAR),
+    REBOBINADO("chronoguard", "Rebobinado (R)", "Vuelves a como estabas hace 5 s", 80, 60, ACELERON, -2, 3, Items.CLOCK),
+    BATERIA_T("chronoguard", "Célula del futuro", "Pasiva: +50 de energía", 0, 0, CAMPO, 0, 1, Items.REDSTONE_BLOCK),
+    VIAJERO("chronoguard", "Viajero experto", "Pasiva: todas las épocas y menos espera", 0, 0, BATERIA_T, 0, 2, Items.RECOVERY_COMPASS),
+    SAQUEO("chronoguard", "Cazador de reliquias", "Pasiva: más recursos de cada época", 0, 0, VIAJERO, 0, 3, Items.BRUSH),
+    RECARGA("chronoguard", "Recarga cuántica", "Pasiva: recargas el doble", 0, 0, ESTASIS, 2, 1, Items.GLOWSTONE_DUST),
+    ESCUDO_AUTO("chronoguard", "Escudo automático", "Pasiva: te protege con poca vida", 0, 0, RECARGA, 2, 2, Items.SHIELD);
 
     public final String hero, title, description;
     public final int cost, cooldown, col, row;
