@@ -4,6 +4,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import net.minecraft.commands.Commands;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -32,7 +34,9 @@ public final class Mind {
         ServerLevel mind = player.server.getLevel(MIND);
         if (mind == null) return;
 
+        if (inMind(player)) return;
         CompoundTag tag = Zatanna.tag(player);
+        tag.remove("gano");
         tag.putString("dim", player.level().dimension().location().toString());
         tag.putDouble("x", player.getX());
         tag.putDouble("y", player.getY());
@@ -41,6 +45,7 @@ public final class Mind {
 
         MindBody body = Extras.BODY.get().create(player.level());
         body.moveTo(player.getX(), player.getY() + 0.6, player.getZ(), player.getYRot(), 0);
+        body.setOwner(player.getUUID());
         player.level().addFreshEntity(body);
 
         // Cada jugador tiene su propia arena
@@ -55,9 +60,21 @@ public final class Mind {
 
         DarkSelf boss = Extras.DARK.get().create(mind);
         boss.moveTo(x + 0.5, 64, 6.5, 180, 0);
+        boss.setOwner(player.getUUID(), player.getGameProfile().getName());
         mind.addFreshEntity(boss);
         SESSIONS.put(player.getUUID(), new Session(boss, body));
         Extras.say(player, "Derrota a tu versión oscura");
+    }
+
+    /** /ladooscuro : repite el combate cuando quieras. */
+    public static void onCommands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("ladooscuro").requires(s -> s.hasPermission(2))
+                .executes(c -> {
+                    ServerPlayer player = c.getSource().getPlayerOrException();
+                    if (inMind(player) || player.hasEffect(Extras.POSSESSED)) return 0;
+                    enter(player);
+                    return 1;
+                }));
     }
 
     public static void returnPlayer(ServerPlayer player) {
@@ -85,7 +102,10 @@ public final class Mind {
         SESSIONS.forEach((id, session) -> {
             if (session.boss() == boss) {
                 ServerPlayer player = boss.getServer().getPlayerList().getPlayer(id);
-                if (player != null) Zatanna.tag(player).putBoolean("domada", true);
+                if (player != null) {
+                    Zatanna.tag(player).putBoolean("domada", true);
+                    Zatanna.tag(player).putBoolean("gano", true);
+                }
             }
         });
         // El regreso ocurre en el siguiente tick (ver "tick")
@@ -106,7 +126,7 @@ public final class Mind {
             lost(player);
         } else if (!session.boss().isAlive()) {
             // Si el jefe desaparece sin ser derrotado (modo pacifico) solo regresas
-            boolean won = Zatanna.tag(player).getBoolean("domada");
+            boolean won = Zatanna.tag(player).getBoolean("gano");
             returnPlayer(player);
             if (won) Extras.say(player, "Ahora dominas mejor tu poder oscuro");
         }

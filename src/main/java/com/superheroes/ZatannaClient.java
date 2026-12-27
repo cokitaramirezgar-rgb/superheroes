@@ -168,7 +168,8 @@ public final class ZatannaClient {
         private final List<String> unlocked;
 
         TreeScreen(String hero, String available, List<String> unlocked) {
-            super(Component.literal(hero.equals("magi") ? "Homo Magi" : "Project"));
+            super(Component.literal(hero.equals("magi") ? "Homo Magi"
+                    : Character.toUpperCase(hero.charAt(0)) + hero.substring(1)));
             this.hero = hero;
             this.available = available;
             this.unlocked = unlocked;

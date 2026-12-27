@@ -73,6 +73,9 @@ public final class Zatanna {
         NeoForge.EVENT_BUS.addListener(Zatanna::onDamage);
         NeoForge.EVENT_BUS.addListener(Zatanna::onSpellCommand);
         NeoForge.EVENT_BUS.addListener(Skills::onCommands);
+        NeoForge.EVENT_BUS.addListener(Mind::onCommands);
+        NeoForge.EVENT_BUS.addListener(Powers::onServerTick);
+        NeoForge.EVENT_BUS.addListener(Powers::onServerStopping);
         NeoForge.EVENT_BUS.addListener(Skills::onTick);
         NeoForge.EVENT_BUS.addListener(Skills::onLevel);
         NeoForge.EVENT_BUS.addListener(Skills::onIncoming);
@@ -82,10 +85,11 @@ public final class Zatanna {
 
     private static void onCommands(RegisterCommandsEvent event) {
         var root = Commands.literal("heroe").requires(source -> source.hasPermission(2));
-        for (String name : new String[] {"zatanna", "project", "ninguno"}) {
+        for (String name : new String[] {"zatanna", "project", "aetherium", "geokinetic",
+                "chronoguard", "technocrat", "siphon", "ninguno"}) {
             root.then(Commands.literal(name).executes(c -> {
                 setClass(c.getSource().getPlayerOrException(),
-                        name.equals("zatanna") ? "magi" : name.equals("project") ? "project" : "");
+                        name.equals("zatanna") ? "magi" : name.equals("ninguno") ? "" : name);
                 return 1;
             }));
         }
@@ -104,7 +108,7 @@ public final class Zatanna {
         tag(player).putString("clase", name);
         removeFlight(player);
         say(player, name.equals("magi") ? "Eres Homo Magi. K: árbol, Z: hechizos, C: lanzar"
-                : name.equals("project") ? "Eres Project. K: árbol, X, B y Z: poderes" : "Ya no tienes clase");
+                : name.isEmpty() ? "Ya no tienes clase" : "Nueva clase: " + name + ". K: árbol, X, B y Z: poderes");
     }
 
     private static boolean active(ServerPlayer player) {

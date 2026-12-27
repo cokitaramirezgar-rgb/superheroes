@@ -31,7 +31,22 @@ public enum Skill {
     ETATIVEL("magi", "Etativel!", "Lanza al enemigo por los aires", 20, 4, TROPELET, 3, 1, Items.FEATHER),
     NIAR("magi", "Niar!", "Lluvia de proyectiles", 30, 8, TLOB, -3, 2, Items.END_CRYSTAL),
     MOOB("magi", "Moob!", "Explosión que daña y empuja", 40, 12, TLOB, -1, 2, Items.TNT),
-    TIBBAR("magi", "Tibbar!", "Transforma al enemigo en una maceta", 35, 15, ETATIVEL, 3, 2, Items.FLOWER_POT);
+    TIBBAR("magi", "Tibbar!", "Transforma al enemigo en una maceta", 35, 15, ETATIVEL, 3, 2, Items.FLOWER_POT),
+    LATIGO("aetherium", "Látigo místico (X)", "Atrae y daña al objetivo", 15, 3, null, -2, 0, Items.BLAZE_ROD),
+    PORTAL("aetherium", "Portal (B)", "Une tu posición con el punto que miras", 40, 15, null, 0, 0, Items.ENDER_EYE),
+    ESCUDO("aetherium", "Escudo místico (Z)", "Resistencia y absorción", 30, 15, null, 2, 0, Items.SHIELD),
+    ROCA("geokinetic", "Proyectil de roca (X)", "Daña y empuja", 15, 2, null, -2, 0, Items.COBBLESTONE),
+    MURO("geokinetic", "Muro de piedra (B)", "Muro temporal de defensa", 30, 10, null, 0, 0, Items.STONE_BRICKS),
+    SISMO("geokinetic", "Onda sísmica (Z)", "Lanza por los aires a quien esté cerca", 40, 12, null, 2, 0, Items.IRON_PICKAXE),
+    DESCARGA("chronoguard", "Descarga futurista (X)", "Disparo de energía", 15, 2, null, -2, 0, Items.GOLD_INGOT),
+    CAMPO("chronoguard", "Campo protector (B)", "Gran resistencia temporal", 35, 18, null, 0, 0, Items.DIAMOND_CHESTPLATE),
+    ESTASIS("chronoguard", "Estasis temporal (Z)", "Casi detiene a los enemigos cercanos", 50, 25, null, 2, 0, Items.CLOCK),
+    DARDO("technocrat", "Dardo aturdidor (X)", "Daña y ralentiza", 12, 2, null, -2, 0, Items.ARROW),
+    GRANADA("technocrat", "Granada (B)", "Explota sin romper bloques", 30, 8, null, 0, 0, Items.TNT),
+    GANCHO("technocrat", "Gancho (Z)", "Te impulsa hacia donde miras", 20, 4, null, 2, 0, Items.TRIPWIRE_HOOK),
+    DRENAR("siphon", "Drenar vida (X)", "Daña de cerca y te cura", 20, 4, null, -2, 0, Items.REDSTONE),
+    ROBAR("siphon", "Robar fuerza (B)", "Te apropias de la fuerza del objetivo", 35, 25, null, 0, 0, Items.IRON_SWORD),
+    MIMETISMO("siphon", "Mimetismo (Z)", "Copia rasgos y efectos del objetivo", 40, 30, null, 2, 0, Items.SPIDER_EYE);
 
     public final String hero, title, description;
     public final int cost, cooldown, col, row;

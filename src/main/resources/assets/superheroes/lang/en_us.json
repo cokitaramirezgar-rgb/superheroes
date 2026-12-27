@@ -25,5 +25,10 @@
   "key.superheroes.arbol": "Skill Tree",
   "key.superheroes.rapido1": "Quick Spell 1",
   "key.superheroes.rapido2": "Quick Spell 2",
-  "key.superheroes.rapido3": "Quick Spell 3"
+  "key.superheroes.rapido3": "Quick Spell 3",
+  "item.superheroes.emblema_aetherium": "Emblema Aetherium",
+  "item.superheroes.emblema_geokinetic": "Emblema Geokinetic",
+  "item.superheroes.emblema_chronoguard": "Emblema Chronoguard",
+  "item.superheroes.emblema_technocrat": "Emblema Technocrat",
+  "item.superheroes.emblema_siphon": "Emblema Siphon"
 }

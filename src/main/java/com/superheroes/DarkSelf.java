@@ -1,5 +1,10 @@
 package com.superheroes;
 
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerBossEvent;
@@ -17,7 +22,26 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 /** Mini jefe: la version oscura de Zatanna. */
-public class DarkSelf extends Monster {
+public class DarkSelf extends Monster implements Owned {
+    private static final EntityDataAccessor<Optional<UUID>> OWNER =
+            SynchedEntityData.defineId(DarkSelf.class, EntityDataSerializers.OPTIONAL_UUID);
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(OWNER, Optional.empty());
+    }
+
+    @Override
+    public UUID owner() {
+        return entityData.get(OWNER).orElse(getUUID());
+    }
+
+    public void setOwner(UUID id, String name) {
+        entityData.set(OWNER, Optional.of(id));
+        bar.setName(Component.literal(name + " Oscuro"));
+    }
+
     private final ServerBossEvent bar = new ServerBossEvent(Component.literal("Zatanna Oscura"),
             BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
 

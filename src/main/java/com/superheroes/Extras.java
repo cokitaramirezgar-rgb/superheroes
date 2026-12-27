@@ -60,6 +60,11 @@ public final class Extras {
     public static final DeferredItem<Item> GENE =
             ITEMS.registerItem("gen_project", p -> classItem(p, "project"), new Item.Properties().stacksTo(1));
 
+    private static final String[] NEW_CLASSES = {"aetherium", "geokinetic", "chronoguard", "technocrat", "siphon"};
+    private static final java.util.List<DeferredItem<Item>> CLASS_ITEMS = java.util.Arrays.stream(NEW_CLASSES)
+            .map(name -> ITEMS.<Item>registerItem("emblema_" + name, p -> classItem(p, name), new Item.Properties().stacksTo(1)))
+            .toList();
+
     private static final int MEDITATION_TIME = 20 * 5;
     private static final Map<UUID, Integer> MEDITATION = new HashMap<>();
 
@@ -95,6 +100,7 @@ public final class Extras {
                 event.accept(HAT.get());
                 event.accept(GRIMOIRE.get());
                 event.accept(GENE.get());
+                CLASS_ITEMS.forEach(item -> event.accept(item.get()));
             }
         });
         NeoForge.EVENT_BUS.addListener(Extras::onLogin);
@@ -129,12 +135,14 @@ public final class Extras {
         player.removeEffect(MEDITATING);
         if (Mind.inMind(player)) Mind.returnPlayer(player);
 
-        // Sorteo unico al entrar por primera vez: 10% de cada clase
+        // Sorteo unico al entrar por primera vez: 5% de cada una de las 7 clases
         if (!Zatanna.tag(player).getBoolean("sorteado")) {
             Zatanna.tag(player).putBoolean("sorteado", true);
-            float roll = player.getRandom().nextFloat();
-            if (roll < 0.10F) Zatanna.setClass(player, "magi");
-            else if (roll < 0.20F) Zatanna.setClass(player, "project");
+            int roll = player.getRandom().nextInt(100);
+            if (roll < 35) {
+                String[] all = {"magi", "project", "aetherium", "geokinetic", "chronoguard", "technocrat", "siphon"};
+                Zatanna.setClass(player, all[roll / 5]);
+            }
         }
     }
 

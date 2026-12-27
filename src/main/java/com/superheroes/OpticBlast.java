@@ -58,6 +58,12 @@ public final class OpticBlast {
         if (!(sender instanceof ServerPlayer player)) return;
         UUID uuid = player.getUUID();
 
+        // Las otras clases usan las mismas teclas: X, B y Z
+        if (Powers.handles(player)) {
+            if (down) Powers.use(player, id == 0 ? 0 : id == 4 ? 1 : id == 5 ? 2 : -1);
+            return;
+        }
+
         if (!down) {
             BeamMode held = HELD.get(uuid);
             if (held != null && held.ordinal() == id) release(player);
