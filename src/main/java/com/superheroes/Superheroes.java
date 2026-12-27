@@ -20,6 +20,7 @@ public class Superheroes {
 
     public Superheroes(IEventBus modBus) {
         ITEMS.register(modBus);
+        Zatanna.register(modBus);
 
         modBus.addListener((BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey() == CreativeModeTabs.COMBAT) {

@@ -61,7 +61,8 @@ public final class OpticBlast {
 
     private static boolean canUsePower(ServerPlayer player) {
         return player.isAlive() && !player.isSpectator()
-                && player.getItemBySlot(EquipmentSlot.HEAD).is(Superheroes.VISOR.get());
+                && Zatanna.heroClass(player).equals("project")
+                && !player.hasEffect(Extras.POSSESSED);
     }
 
     private static void startUlti(ServerPlayer player) {
@@ -190,7 +191,9 @@ public final class OpticBlast {
     }
 
     private static void damage(ServerPlayer player, LivingEntity target, BeamMode mode, Vec3 look) {
-        if (target.hurt(player.damageSources().playerAttack(player), mode.damage)) {
+        if (target.hurt(player.damageSources().playerAttack(player),
+                // El visor potencia el dano un 50%
+                mode.damage * (player.getItemBySlot(EquipmentSlot.HEAD).is(Superheroes.VISOR.get()) ? 1.5F : 1.0F))) {
             target.knockback(mode.knockback, -look.x, -look.z);
             target.hurtMarked = true;
         }

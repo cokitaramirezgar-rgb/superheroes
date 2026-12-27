@@ -7,5 +7,17 @@
   "key.superheroes.amplio": "Ráfaga amplia",
   "key.superheroes.ulti": "Ulti: descarga total",
   "message.superheroes.espera": "Ulti lista en %s s",
-  "message.superheroes.sin_energia": "Necesitas la energía al 100%%"
+  "message.superheroes.sin_energia": "Necesitas la energía al 100%%",
+  "effect.superheroes.silencio": "Silencio",
+  "key.superheroes.hechizos": "Menú de hechizos",
+  "key.superheroes.lanzar": "Lanzar hechizo",
+  "effect.superheroes.incapacidad": "Incapacidad",
+  "effect.superheroes.meditacion": "Meditación",
+  "effect.superheroes.posesion": "Sin control",
+  "item.superheroes.sombrero": "Sombrero de Zatanna",
+  "item.superheroes.grimorio": "Grimorio Homo Magi",
+  "item.superheroes.gen_project": "Gen Project",
+  "entity.superheroes.cuerpo": "Cuerpo en trance",
+  "entity.superheroes.zatanna_oscura": "Zatanna Oscura",
+  "key.superheroes.meditar": "Meditar"
 }

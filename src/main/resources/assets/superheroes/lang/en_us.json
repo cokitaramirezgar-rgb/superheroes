@@ -7,5 +7,17 @@
   "key.superheroes.amplio": "Wide Blast",
   "key.superheroes.ulti": "Ultimate: Full Release",
   "message.superheroes.espera": "Ultimate ready in %s s",
-  "message.superheroes.sin_energia": "You need 100%% energy"
+  "message.superheroes.sin_energia": "You need 100%% energy",
+  "effect.superheroes.silencio": "Silence",
+  "key.superheroes.hechizos": "Spell Menu",
+  "key.superheroes.lanzar": "Cast Spell",
+  "effect.superheroes.incapacidad": "Incapacitated",
+  "effect.superheroes.meditacion": "Meditation",
+  "effect.superheroes.posesion": "Possessed",
+  "item.superheroes.sombrero": "Zatanna's Hat",
+  "item.superheroes.grimorio": "Homo Magi Grimoire",
+  "item.superheroes.gen_project": "Project Gene",
+  "entity.superheroes.cuerpo": "Entranced Body",
+  "entity.superheroes.zatanna_oscura": "Dark Zatanna",
+  "key.superheroes.meditar": "Meditate"
 }
