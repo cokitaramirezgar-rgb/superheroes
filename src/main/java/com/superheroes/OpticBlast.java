@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -25,7 +24,6 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -34,29 +32,64 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Toda la logica de los ataques. Corre solo en el servidor. */
 public final class OpticBlast {
     private static final double RANGE = 32.0;
-    private static final int MAX_ENERGY = 100;
-    private static final int ULTI_CHARGE = 20;          // 1 segundo de carga
-    private static final int ULTI_DURATION = 60;        // 3 segundos disparando
-    private static final int ULTI_COOLDOWN = 20 * 60;   // 60 segundos
-    private static final int BLINDNESS = 20 * 10;       // 10 segundos
+    private static final int ULTI_CHARGE = 20;
+    private static final int ULTI_DURATION = 60;
+    private static final int BLINDNESS = 20 * 10;
 
     private static final Map<UUID, BeamMode> HELD = new HashMap<>();
-    private static final Map<UUID, Integer> ENERGY = new HashMap<>();
-    private static final Map<UUID, Integer> ULTI = new HashMap<>();      // ticks transcurridos
-    private static final Map<UUID, Integer> COOLDOWN = new HashMap<>();  // tick del servidor
+    private static final Map<UUID, Integer> ULTI = new HashMap<>();
 
+    public static boolean isBusy(ServerPlayer player) {
+        return HELD.containsKey(player.getUUID()) || ULTI.containsKey(player.getUUID());
+    }
+
+    private static Skill skill(BeamMode mode) {
+        return switch (mode) {
+            case NORMAL -> Skill.OPTIC;
+            case POTENTE -> Skill.POTENTE;
+            case AMPLIO -> Skill.AMPLIO;
+            case ULTI -> Skill.ULTI;
+            case PERFORANTE -> Skill.PIERCE;
+        };
+    }
+
+    /** id 0-4 = BeamMode, id 5 = pulso. */
     public static void onKey(Player sender, int id, boolean down) {
         if (!(sender instanceof ServerPlayer player)) return;
         UUID uuid = player.getUUID();
-        BeamMode mode = BeamMode.byId(id);
 
-        if (mode == BeamMode.ULTI) {
-            if (down) startUlti(player);
-        } else if (down) {
+        if (!down) {
+            BeamMode held = HELD.get(uuid);
+            if (held != null && held.ordinal() == id) release(player);
+            return;
+        }
+        if (!canUsePower(player) || ULTI.containsKey(uuid)) return;
+
+        if (id == 5) {
+            if (Skills.use(player, Skill.PULSE)) pulse(player);
+            return;
+        }
+        BeamMode mode = BeamMode.byId(id);
+        if (mode == BeamMode.PERFORANTE) {
+            if (Skills.use(player, Skill.PIERCE)) pierce(player);
+        } else if (mode == BeamMode.ULTI) {
+            if (Skills.ready(player, Skill.ULTI)) {
+                release(player);
+                ULTI.put(uuid, 0);
+                sound(player, SoundEvents.WARDEN_SONIC_CHARGE, 1.0F);
+            }
+        } else if (Skills.has(player, skill(mode)) && Skills.wait(player, skill(mode)) == 0
+                && Skills.energy(player) > 0) {
+            release(player);
             HELD.put(uuid, mode);
         } else {
-            HELD.remove(uuid, mode);
+            Skills.ready(player, skill(mode));
         }
+    }
+
+    private static void release(ServerPlayer player) {
+        BeamMode mode = HELD.remove(player.getUUID());
+        if (mode != null) Skills.cooldown(player, skill(mode), skill(mode).cooldown);
     }
 
     private static boolean canUsePower(ServerPlayer player) {
@@ -65,82 +98,104 @@ public final class OpticBlast {
                 && !player.hasEffect(Extras.POSSESSED);
     }
 
-    private static void startUlti(ServerPlayer player) {
-        UUID uuid = player.getUUID();
-        if (!canUsePower(player) || ULTI.containsKey(uuid)) return;
-
-        int wait = COOLDOWN.getOrDefault(uuid, 0) - player.server.getTickCount();
-        if (wait > 0) {
-            message(player, Component.translatable("message.superheroes.espera", wait / 20 + 1));
-        } else if (ENERGY.getOrDefault(uuid, MAX_ENERGY) < MAX_ENERGY) {
-            message(player, Component.translatable("message.superheroes.sin_energia"));
-        } else {
-            HELD.remove(uuid);
-            ULTI.put(uuid, 0);
-            sound(player, SoundEvents.WARDEN_SONIC_CHARGE, 1.0F);
-        }
-    }
-
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        UUID id = event.getEntity().getUUID();
-        HELD.remove(id);
-        ENERGY.remove(id);
-        ULTI.remove(id);
-        // El enfriamiento se conserva para que no se pueda saltar reconectando
+        HELD.remove(event.getEntity().getUUID());
+        ULTI.remove(event.getEntity().getUUID());
     }
 
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         UUID id = player.getUUID();
-
         if (ULTI.containsKey(id)) {
             tickUlti(player);
             return;
         }
-
-        int energy = ENERGY.getOrDefault(id, MAX_ENERGY);
         BeamMode mode = HELD.get(id);
-
-        if (mode != null && energy > 0 && canUsePower(player)) {
-            fire(player, mode);
-            energy = Math.max(0, energy - mode.cost);
-            if (energy == 0) HELD.remove(id);
-        } else if (mode == null && energy < MAX_ENERGY) {
-            energy++;
-        } else {
+        if (mode == null) return;
+        // El coste de la habilidad es por segundo
+        int perTick = skill(mode).cost / 20;
+        if (!canUsePower(player) || Skills.energy(player) < perTick) {
+            release(player);
             return;
         }
-        ENERGY.put(id, energy);
-        message(player, Component.translatable("message.superheroes.energia", energy));
+        Skills.setEnergy(player, Skills.energy(player) - perTick);
+        fire(player, mode);
     }
 
     private static void tickUlti(ServerPlayer player) {
         UUID id = player.getUUID();
         int tick = ULTI.get(id);
-        boolean interrupted = !canUsePower(player);
-
-        if (interrupted || tick >= ULTI_CHARGE + ULTI_DURATION) {
+        if (!canUsePower(player) || tick >= ULTI_CHARGE + ULTI_DURATION) {
             ULTI.remove(id);
-            // Solo hay cansancio si el rayo llego a salir
-            if (tick > ULTI_CHARGE) {
-                ENERGY.put(id, 0);
-                COOLDOWN.put(id, player.server.getTickCount() + ULTI_COOLDOWN);
-                if (player.isAlive()) {
-                    player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, BLINDNESS));
-                    player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, BLINDNESS, 1));
-                }
+            if (tick > ULTI_CHARGE && player.isAlive()) {
+                player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, BLINDNESS));
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, BLINDNESS, 1));
             }
             return;
         }
-
+        if (tick == ULTI_CHARGE) {
+            Skills.setEnergy(player, Skills.energy(player) - Skill.ULTI.cost);
+            Skills.cooldown(player, Skill.ULTI, Skill.ULTI.cooldown);
+            sound(player, SoundEvents.WARDEN_SONIC_BOOM, 0.8F);
+        }
         if (tick >= ULTI_CHARGE) {
-            if (tick == ULTI_CHARGE) sound(player, SoundEvents.WARDEN_SONIC_BOOM, 0.8F);
             fire(player, BeamMode.ULTI);
-            // Destruye por tramos de 2 bloques por tick para evitar tirones
             int step = (tick - ULTI_CHARGE) * 2;
             if (step < RANGE) destroy(player, step, step + 2);
         }
         ULTI.put(id, tick + 1);
+    }
+
+    private static float power(ServerPlayer player, float base) {
+        if (Skills.has(player, Skill.ENFOQUE)) base *= 1.25F;
+        if (player.getItemBySlot(EquipmentSlot.HEAD).is(Superheroes.VISOR.get())) base *= 1.5F;
+        return base;
+    }
+
+    private static void pierce(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        Vec3 start = player.getEyePosition();
+        Vec3 look = player.getLookAngle();
+        Vec3 end = level.clip(new ClipContext(start, start.add(look.scale(RANGE)),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
+        var targets = level.getEntitiesOfClass(LivingEntity.class, new AABB(start, end).inflate(1.0),
+                e -> e != player && e.isAlive() && !e.isSpectator()
+                        && e.getBoundingBox().inflate(0.3).clip(start, end).isPresent());
+        targets.sort(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(start)));
+        float damage = power(player, BeamMode.PERFORANTE.damage);
+        for (LivingEntity target : targets) {
+            if (target.hurt(player.damageSources().playerAttack(player), damage)) {
+                target.knockback(BeamMode.PERFORANTE.knockback, -look.x, -look.z);
+                target.hurtMarked = true;
+            }
+            // Cada enemigo atravesado resta un 15%
+            if (!Skills.has(player, Skill.LENTE)) damage *= 0.85F;
+        }
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new BeamFxPayload(
+                player.getId(), BeamMode.PERFORANTE.ordinal(), (float) start.distanceTo(end)));
+        sound(player, SoundEvents.BEACON_DEACTIVATE, 2.0F);
+    }
+
+    private static void pulse(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        double radius = Skills.has(player, Skill.EXPANSIVO) ? 8.0 : 5.0;
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
+                player.getBoundingBox().inflate(radius),
+                e -> e != player && e.isAlive() && e.distanceTo(player) <= radius)) {
+            if (target.hurt(player.damageSources().playerAttack(player), power(player, 8.0F))) {
+                target.knockback(1.8, player.getX() - target.getX(), player.getZ() - target.getZ());
+                target.hurtMarked = true;
+            }
+        }
+        var red = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(1, 0.05F, 0.05F), 1.5F);
+        for (double r = 1.5; r <= radius; r += 1.5) {
+            for (int i = 0; i < 40; i++) {
+                double a = Math.PI * 2 * i / 40;
+                level.sendParticles(red, player.getX() + Math.cos(a) * r, player.getY() + 0.8,
+                        player.getZ() + Math.sin(a) * r, 1, 0, 0, 0, 0);
+            }
+        }
+        sound(player, SoundEvents.WARDEN_SONIC_BOOM, 1.6F);
     }
 
     private static void fire(ServerPlayer player, BeamMode mode) {
@@ -149,14 +204,11 @@ public final class OpticBlast {
         Vec3 start = player.getEyePosition();
         Vec3 end = start.add(look.scale(RANGE));
         BlockHitResult block = null;
-
-        // La ulti atraviesa paredes; los demas rayos se detienen en ellas
         if (mode != BeamMode.ULTI) {
             block = level.clip(new ClipContext(
                     start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
             if (block.getType() != HitResult.Type.MISS) end = block.getLocation();
         }
-
         boolean damageTick = player.tickCount % 10 == 0;
 
         if (mode == BeamMode.AMPLIO || mode == BeamMode.ULTI) {
@@ -179,30 +231,20 @@ public final class OpticBlast {
             if (hit != null && hit.getEntity() instanceof LivingEntity target) {
                 end = hit.getLocation();
                 if (damageTick) damage(player, target, mode, look);
-            } else if (block.getType() != HitResult.Type.MISS) {
-                breakGlass(player, level, block.getBlockPos());
+            } else if (block.getType() != HitResult.Type.MISS && player.tickCount % 4 == 0) {
+                // Optic Blast destruye el bloque que toca
+                tryBreak(player, level, block.getBlockPos(), true);
             }
         }
-
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
                 new BeamFxPayload(player.getId(), mode.ordinal(), (float) start.distanceTo(end)));
-
         if (player.tickCount % 5 == 0) sound(player, SoundEvents.BEACON_AMBIENT, 2.0F);
     }
 
     private static void damage(ServerPlayer player, LivingEntity target, BeamMode mode, Vec3 look) {
-        if (target.hurt(player.damageSources().playerAttack(player),
-                // El visor potencia el dano un 50%
-                mode.damage * (player.getItemBySlot(EquipmentSlot.HEAD).is(Superheroes.VISOR.get()) ? 1.5F : 1.0F))) {
+        if (target.hurt(player.damageSources().playerAttack(player), power(player, mode.damage))) {
             target.knockback(mode.knockback, -look.x, -look.z);
             target.hurtMarked = true;
-        }
-    }
-
-    private static void breakGlass(ServerPlayer player, ServerLevel level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        if (state.is(Tags.Blocks.GLASS_BLOCKS) || state.is(Tags.Blocks.GLASS_PANES)) {
-            tryBreak(player, level, pos, true);
         }
     }
 
@@ -239,10 +281,6 @@ public final class OpticBlast {
         if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, player)).isCanceled()) return;
 
         level.destroyBlock(pos, drops, player);
-    }
-
-    private static void message(ServerPlayer player, Component text) {
-        player.displayClientMessage(text, true);
     }
 
     private static void sound(ServerPlayer player, SoundEvent sound, float pitch) {

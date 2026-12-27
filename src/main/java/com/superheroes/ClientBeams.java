@@ -34,7 +34,7 @@ public final class ClientBeams {
             return;
         }
         // Un rayo que deja de actualizarse desaparece solo
-        BEAMS.values().removeIf(b -> Math.abs(mc.level.getGameTime() - b.time()) > 3);
+        BEAMS.values().removeIf(b -> Math.abs(mc.level.getGameTime() - b.time()) > (b.mode() == BeamMode.PERFORANTE ? 8 : 3));
         if (BEAMS.isEmpty()) return;
 
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);

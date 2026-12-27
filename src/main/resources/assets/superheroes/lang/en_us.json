@@ -19,5 +19,11 @@
   "item.superheroes.gen_project": "Project Gene",
   "entity.superheroes.cuerpo": "Entranced Body",
   "entity.superheroes.zatanna_oscura": "Dark Zatanna",
-  "key.superheroes.meditar": "Meditate"
+  "key.superheroes.meditar": "Meditate",
+  "key.superheroes.perforante": "Piercing Beam",
+  "key.superheroes.pulso": "Optic Pulse",
+  "key.superheroes.arbol": "Skill Tree",
+  "key.superheroes.rapido1": "Quick Spell 1",
+  "key.superheroes.rapido2": "Quick Spell 2",
+  "key.superheroes.rapido3": "Quick Spell 3"
 }

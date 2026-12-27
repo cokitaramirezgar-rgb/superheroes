@@ -1,6 +1,6 @@
 {
   "item.superheroes.visor_ciclope": "Visor de Cyclops",
-  "key.superheroes.rafaga": "Ráfaga óptica",
+  "key.superheroes.rafaga": "Optic Blast",
   "key.categories.superheroes": "Superhéroes",
   "message.superheroes.energia": "Energía óptica: %s%%",
   "key.superheroes.potente": "Ráfaga potente",
@@ -19,5 +19,11 @@
   "item.superheroes.gen_project": "Gen Project",
   "entity.superheroes.cuerpo": "Cuerpo en trance",
   "entity.superheroes.zatanna_oscura": "Zatanna Oscura",
-  "key.superheroes.meditar": "Meditar"
+  "key.superheroes.meditar": "Meditar",
+  "key.superheroes.perforante": "Rayo perforante",
+  "key.superheroes.pulso": "Pulso óptico",
+  "key.superheroes.arbol": "Árbol de habilidades",
+  "key.superheroes.rapido1": "Hechizo rápido 1",
+  "key.superheroes.rapido2": "Hechizo rápido 2",
+  "key.superheroes.rapido3": "Hechizo rápido 3"
 }

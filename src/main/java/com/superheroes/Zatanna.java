@@ -52,7 +52,7 @@ public final class Zatanna {
     private record Pending(Spell spell, String keys, int deadline) {}
 
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
-    private static final Map<UUID, Integer> COOLDOWN = new HashMap<>();
+    private static final Map<UUID, Integer> FAILED = new HashMap<>();
 
     public static void register(IEventBus modBus) {
         EFFECTS.register(modBus);
@@ -71,6 +71,11 @@ public final class Zatanna {
         NeoForge.EVENT_BUS.addListener(Zatanna::onCommands);
         NeoForge.EVENT_BUS.addListener(Zatanna::onTick);
         NeoForge.EVENT_BUS.addListener(Zatanna::onDamage);
+        NeoForge.EVENT_BUS.addListener(Zatanna::onSpellCommand);
+        NeoForge.EVENT_BUS.addListener(Skills::onCommands);
+        NeoForge.EVENT_BUS.addListener(Skills::onTick);
+        NeoForge.EVENT_BUS.addListener(Skills::onLevel);
+        NeoForge.EVENT_BUS.addListener(Skills::onIncoming);
         NeoForge.EVENT_BUS.addListener(SpellEffects::onServerTick);
         NeoForge.EVENT_BUS.addListener(SpellEffects::onServerStopping);
     }
@@ -98,8 +103,8 @@ public final class Zatanna {
     public static void setClass(ServerPlayer player, String name) {
         tag(player).putString("clase", name);
         removeFlight(player);
-        say(player, name.equals("magi") ? "Eres Homo Magi. Z: hechizos, C: lanzar, agachado + B: meditar"
-                : name.equals("project") ? "Eres Project. R, G, V y X: ráfagas" : "Ya no tienes clase");
+        say(player, name.equals("magi") ? "Eres Homo Magi. K: árbol, Z: hechizos, C: lanzar"
+                : name.equals("project") ? "Eres Project. K: árbol, X, B y Z: poderes" : "Ya no tienes clase");
     }
 
     private static boolean active(ServerPlayer player) {
@@ -146,33 +151,60 @@ public final class Zatanna {
         }
     }
 
+    /** /hechizo erif : acceso rapido por comando. */
+    private static void onSpellCommand(RegisterCommandsEvent event) {
+        var root = Commands.literal("hechizo");
+        for (Spell spell : Spell.values()) {
+            root.then(Commands.literal(spell.name().toLowerCase()).executes(c -> {
+                ServerPlayer player = c.getSource().getPlayerOrException();
+                if (canAct(player)) startCast(player, spell);
+                return 1;
+            }));
+        }
+        event.getDispatcher().register(root);
+    }
+
+    private static boolean canAct(ServerPlayer player) {
+        return active(player) && player.isAlive() && !player.isSpectator()
+                && !player.hasEffect(Extras.POSSESSED);
+    }
+
+    private static Spell spell(String name) {
+        for (Spell s : Spell.values()) if (s.name().equals(name)) return s;
+        return null;
+    }
+
     private static void onAction(ServerPlayer player, String action, String data) {
-        if (!active(player) || !player.isAlive() || player.isSpectator()) return;
-        if (player.hasEffect(Extras.POSSESSED)) return;
-        CompoundTag tag = player.getData(ZATANNA.get());
-        UUID id = player.getUUID();
+        // El arbol es comun a las dos clases
+        if (action.equals("tree")) { Skills.sendTree(player, "tree"); return; }
+        if (action.equals("buy")) { Skills.buy(player, data); return; }
+        if (!canAct(player)) return;
+        CompoundTag tag = tag(player);
 
         switch (action) {
-            case "menu" -> {
-                StringBuilder out = new StringBuilder();
-                for (Spell s : Spell.values()) out.append(Spell.level(tag.getInt(s.name()))).append(',');
-                PacketDistributor.sendToPlayer(player, new UiPayload("menu", out.toString()));
-            }
+            case "menu" -> Skills.sendTree(player, "menu");
             case "select" -> {
-                for (Spell s : Spell.values()) {
-                    if (s.name().equals(data)) {
-                        tag.putString("elegido", data);
-                        say(player, "Hechizo elegido: " + s.word);
-                    }
+                if (spell(data) != null) tag.putString("elegido", data);
+            }
+            case "bind" -> {
+                String[] p = data.split(":");
+                if (p.length == 2 && spell(p[1]) != null) {
+                    tag.putString("rapido" + p[0], p[1]);
+                    say(player, spell(p[1]).word + " en el acceso rápido " + p[0]);
                 }
             }
+            case "quick" -> {
+                Spell quick = spell(tag.getString("rapido" + data));
+                if (quick != null) startCast(player, quick);
+                else say(player, "Acceso vacío: abre Z, apunta a un hechizo y pulsa " + data);
+            }
             case "cast" -> {
-                player.removeEffect(Extras.MEDITATING);
-                startCast(player, tag);
+                Spell chosen = spell(tag.getString("elegido"));
+                startCast(player, chosen == null ? Spell.ERIF : chosen);
             }
             case "meditate" -> Extras.toggleMeditation(player);
             case "result" -> {
-                Pending pending = PENDING.remove(id);
+                Pending pending = PENDING.remove(player.getUUID());
                 if (pending == null) return;
                 if (player.hasEffect(SILENCE)) say(player, "Estás silenciada");
                 else if (pending.keys().equals(data)) succeed(player, pending.spell());
@@ -182,23 +214,24 @@ public final class Zatanna {
         }
     }
 
-    private static void startCast(ServerPlayer player, CompoundTag tag) {
+    private static void startCast(ServerPlayer player, Spell spell) {
         UUID id = player.getUUID();
         if (PENDING.containsKey(id)) return;
+        player.removeEffect(Extras.MEDITATING);
         if (player.hasEffect(SILENCE)) {
             say(player, "Estás silenciada");
             return;
         }
-        int wait = COOLDOWN.getOrDefault(id, 0) - now(player);
-        if (wait > 0) {
-            say(player, "Espera " + (wait / 20 + 1) + " s");
+        if (FAILED.getOrDefault(id, 0) > now(player)) {
+            say(player, "Aún te recuperas del fallo");
             return;
         }
-        Spell spell = Spell.ERIF;
-        for (Spell s : Spell.values()) if (s.name().equals(tag.getString("elegido"))) spell = s;
+        Skill skill = Skill.valueOf(spell.name());
+        if (!Skills.ready(player, skill)) return;
+        Skills.setEnergy(player, Skills.energy(player) - skill.cost);
+        Skills.cooldown(player, skill, hasHat(player) ? skill.cooldown / 2 : skill.cooldown);
 
-        int length = Spell.keys(Spell.level(tag.getInt(spell.name())));
-        // El sombrero potencia: una letra menos
+        int length = Spell.keys(Spell.level(tag(player).getInt(spell.name())));
         if (length > 0 && hasHat(player)) length--;
         if (length == 0) {
             succeed(player, spell);
@@ -210,33 +243,36 @@ public final class Zatanna {
             keys.append(alphabet.charAt(player.getRandom().nextInt(alphabet.length())));
         }
         PENDING.put(id, new Pending(spell, keys.toString(), now(player) + TIME_LIMIT + 10));
-        PacketDistributor.sendToPlayer(player, new UiPayload("game", spell.word + "," + keys));
+        PacketDistributor.sendToPlayer(player, new UiPayload("game", spell.word + "|" + keys));
     }
 
     private static void succeed(ServerPlayer player, Spell spell) {
         boolean boost = tag(player).getBoolean("potenciado");
         tag(player).remove("potenciado");
         int points = SpellEffects.cast(player, spell, boost);
-        // Enfriamiento corto tras un exito (la barrera tiene uno largo)
-        COOLDOWN.put(player.getUUID(), now(player) + (spell == Spell.REIRRAB ? 20 * 30 : 20 * 2) / (hasHat(player) ? 2 : 1));
+        // Conjuracion inversa: 20% de recuperar energia
+        if (Skills.has(player, Skill.ATNAC) && player.getRandom().nextFloat() < 0.2F) {
+            Skills.setEnergy(player, Skills.energy(player) + 25);
+        }
         if (points == 0) {
             say(player, spell.word + " no tuvo efecto");
             return;
         }
-        CompoundTag tag = player.getData(ZATANNA.get());
-        int before = Spell.level(tag.getInt(spell.name()));
-        tag.putInt(spell.name(), tag.getInt(spell.name()) + points);
-        int after = Spell.level(tag.getInt(spell.name()));
+        int before = Spell.level(tag(player).getInt(spell.name()));
+        tag(player).putInt(spell.name(), tag(player).getInt(spell.name()) + points);
+        int after = Spell.level(tag(player).getInt(spell.name()));
         say(player, after > before ? "¡" + spell.title + " subió a maestría " + after + "!" : "¡" + spell.word);
     }
 
     private static void fail(ServerPlayer player, Spell spell) {
-        COOLDOWN.put(player.getUUID(), now(player) + FAIL_COOLDOWN);
+        FAILED.put(player.getUUID(), now(player) + FAIL_COOLDOWN);
+        var others = java.util.Arrays.stream(Spell.values())
+                .filter(s -> s != spell && Skills.has(player, Skill.valueOf(s.name()))).toList();
         switch (player.getRandom().nextInt(3)) {
             case 0 -> say(player, "El hechizo falló");
             case 1 -> {
-                Spell other = Spell.values()[(spell.ordinal() + 1 + player.getRandom().nextInt(Spell.values().length - 1))
-                        % Spell.values().length];
+                if (others.isEmpty()) return;
+                Spell other = others.get(player.getRandom().nextInt(others.size()));
                 SpellEffects.cast(player, other, false);
                 say(player, "¡Salió otro hechizo: " + other.word);
             }

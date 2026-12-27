@@ -19,6 +19,8 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.ZombieVillager;
@@ -66,6 +68,11 @@ public final class SpellEffects {
             case LAEH -> heal(player, level, boost ? 16.0F : 8.0F);
             case REIRRAB -> barrier(player, level, boost ? 20 * 30 : 20 * 15);
             case TROPELET -> teleport(player, level, boost ? 48 : 24);
+            case TLOB -> bolt(player, level, boost ? 18.0F : 9.0F);
+            case NIAR -> barrage(player, level, boost ? 10 : 5);
+            case MOOB -> explosion(player, level, boost ? 6.0 : 4.0);
+            case TIBBAR -> transmute(player, level, boost ? 20 * 16 : 20 * 8);
+            case ETATIVEL -> telekinesis(player, level, boost ? 2.4 : 1.6);
         };
     }
 
@@ -178,7 +185,135 @@ public final class SpellEffects {
         return far ? 1 : 0;
     }
 
+    private static final class Volley {
+        ServerPlayer caster;
+        List<LivingEntity> targets;
+        int shots, age;
+    }
+    private static final class Pot {
+        Mob mob;
+        ItemEntity item;
+        int ticks;
+        boolean noAi, silent, invulnerable;
+    }
+    private static final List<Volley> VOLLEYS = new ArrayList<>();
+    private static final List<Pot> POTS = new ArrayList<>();
+
+    private static void line(ServerLevel level, Vec3 from, Vec3 to) {
+        Vec3 step = to.subtract(from);
+        int points = (int) (step.length() * 3);
+        for (int i = 1; i < points; i++) {
+            Vec3 p = from.add(step.scale((double) i / points));
+            level.sendParticles(PURPLE, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+        }
+    }
+
+    private static boolean magicHit(ServerPlayer player, LivingEntity target, float damage) {
+        target.invulnerableTime = 0;
+        return target.hurt(player.damageSources().indirectMagic(player, player), damage);
+    }
+
+    private static int bolt(ServerPlayer player, ServerLevel level, float damage) {
+        LivingEntity target = lookedEntity(player);
+        Vec3 end = target == null ? lookedBlock(player, RANGE).getLocation() : target.getBoundingBox().getCenter();
+        line(level, player.getEyePosition().add(0, -0.3, 0), end);
+        return target != null && magicHit(player, target, damage) ? 1 : 0;
+    }
+
+    private static int barrage(ServerPlayer player, ServerLevel level, int shots) {
+        Vec3 look = player.getLookAngle();
+        List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class,
+                player.getBoundingBox().inflate(RANGE),
+                e -> e instanceof Enemy && e.isAlive() && player.hasLineOfSight(e)
+                        && e.position().subtract(player.position()).normalize().dot(look) > 0.5);
+        if (targets.isEmpty()) return 0;
+        Volley volley = new Volley();
+        volley.caster = player;
+        volley.targets = targets;
+        volley.shots = shots;
+        VOLLEYS.add(volley);
+        return 1;
+    }
+
+    private static int explosion(ServerPlayer player, ServerLevel level, double radius) {
+        LivingEntity aimed = lookedEntity(player);
+        Vec3 center = aimed != null ? aimed.position() : lookedBlock(player, RANGE).getLocation();
+        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y + 0.5, center.z, 1, 0, 0, 0, 0);
+        level.playSound(null, BlockPos.containing(center), SoundEvents.ILLUSIONER_CAST_SPELL,
+                SoundSource.PLAYERS, 1.5F, 0.6F);
+        int hits = 0;
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
+                new AABB(center, center).inflate(radius), e -> e != player && e.isAlive())) {
+            if (magicHit(player, target, 10.0F)) hits++;
+            Vec3 away = center.subtract(target.position());
+            target.knockback(1.5, away.x, away.z);
+            target.hurtMarked = true;
+        }
+        return hits > 0 ? 1 : 0;
+    }
+
+    private static int transmute(ServerPlayer player, ServerLevel level, int ticks) {
+        if (!(lookedEntity(player) instanceof Mob mob) || !(mob instanceof Enemy)
+                || mob.getPersistentData().getBoolean("sh_maceta")) return 0;
+        // Los enemigos poderosos solo se ralentizan
+        if (mob.getMaxHealth() > 40) {
+            mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 2));
+            return 1;
+        }
+        Pot pot = new Pot();
+        pot.mob = mob;
+        pot.ticks = ticks;
+        pot.noAi = mob.isNoAi();
+        pot.silent = mob.isSilent();
+        pot.invulnerable = mob.isInvulnerable();
+        pot.item = new ItemEntity(level, mob.getX(), mob.getY() + 0.2, mob.getZ(),
+                new ItemStack(Items.FLOWER_POT), 0, 0, 0);
+        pot.item.setNeverPickUp();
+        level.addFreshEntity(pot.item);
+        mob.getPersistentData().putBoolean("sh_maceta", true);
+        mob.setNoAi(true);
+        mob.setSilent(true);
+        mob.setInvulnerable(true);
+        mob.setInvisible(true);
+        POTS.add(pot);
+        return 1;
+    }
+
+    private static void restore(Pot pot) {
+        pot.mob.setNoAi(pot.noAi);
+        pot.mob.setSilent(pot.silent);
+        pot.mob.setInvulnerable(pot.invulnerable);
+        pot.mob.setInvisible(false);
+        pot.mob.getPersistentData().remove("sh_maceta");
+        pot.item.discard();
+    }
+
+    private static int telekinesis(ServerPlayer player, ServerLevel level, double force) {
+        LivingEntity target = lookedEntity(player);
+        if (target == null) return 0;
+        particles(level, target.position().add(0, 1, 0), PURPLE, 30);
+        magicHit(player, target, 4.0F);
+        Vec3 look = player.getLookAngle();
+        target.setDeltaMovement(look.x * force, 0.8, look.z * force);
+        target.hurtMarked = true;
+        return 1;
+    }
+
     public static void onServerTick(ServerTickEvent.Post event) {
+        VOLLEYS.removeIf(v -> {
+            if (v.age++ % 4 != 0) return false;
+            v.targets.removeIf(t -> !t.isAlive());
+            if (v.targets.isEmpty() || !v.caster.isAlive()) return true;
+            LivingEntity target = v.targets.get(v.shots % v.targets.size());
+            line(v.caster.serverLevel(), v.caster.getEyePosition(), target.getBoundingBox().getCenter());
+            magicHit(v.caster, target, 4.0F);
+            return --v.shots <= 0;
+        });
+        POTS.removeIf(pot -> {
+            if (--pot.ticks > 0 && pot.mob.isAlive()) return false;
+            restore(pot);
+            return true;
+        });
         BARRIERS.removeIf(barrier -> {
             tick(barrier);
             return --barrier.ticks <= 0;
@@ -187,6 +322,9 @@ public final class SpellEffects {
 
     public static void onServerStopping(ServerStoppingEvent event) {
         BARRIERS.clear();
+        VOLLEYS.clear();
+        POTS.forEach(SpellEffects::restore);
+        POTS.clear();
     }
 
     private static void tick(Barrier b) {

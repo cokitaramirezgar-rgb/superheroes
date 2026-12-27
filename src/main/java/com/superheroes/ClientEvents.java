@@ -14,12 +14,14 @@ import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = Superheroes.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientEvents {
-    // Mismo orden que BeamMode: normal, potente, amplio, ulti
+    // Indices 0-4 = BeamMode, 5 = pulso
     private static final KeyMapping[] KEYS = {
-            key("rafaga", GLFW.GLFW_KEY_R),
+            key("rafaga", GLFW.GLFW_KEY_X),
             key("potente", GLFW.GLFW_KEY_G),
             key("amplio", GLFW.GLFW_KEY_V),
-            key("ulti", GLFW.GLFW_KEY_X)
+            key("ulti", GLFW.GLFW_KEY_R),
+            key("perforante", GLFW.GLFW_KEY_B),
+            key("pulso", GLFW.GLFW_KEY_Z)
     };
     private static final boolean[] WAS_DOWN = new boolean[KEYS.length];
 
