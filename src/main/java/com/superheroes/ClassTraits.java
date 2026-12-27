@@ -62,7 +62,9 @@ public final class ClassTraits {
     }
 
     public static void onTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive() || player.tickCount % 40 != 0) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive()) return;
+        Special.guide(player);
+        if (player.tickCount % 40 != 0) return;
         if (Skills.has(player, Skill.CANTERO)) {
             player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 60, 0, true, false));
         }
@@ -125,6 +127,9 @@ public final class ClassTraits {
     }
 
     public static void onHit(LivingDamageEvent.Post event) {
+        if (event.getSource().getDirectEntity() instanceof ServerPlayer attacker) {
+            Special.onCosmicHit(attacker, event.getEntity());
+        }
         if (event.getSource().getDirectEntity() instanceof ServerPlayer player
                 && event.getSource().is(DamageTypes.PLAYER_ATTACK) && player.getAttackStrengthScale(0.5F) >= 0
                 && Skills.has(player, Skill.TOQUE) && Skills.wait(player, Skill.TOQUE) == 0) {

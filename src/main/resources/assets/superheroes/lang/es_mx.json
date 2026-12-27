@@ -39,5 +39,10 @@
   "item.superheroes.componente_futuro": "Componente futurista",
   "entity.superheroes.eco": "Eco temporal",
   "key.superheroes.gema": "Usar la Gema del Tiempo",
-  "key.superheroes.gema_modo": "Cambiar poder de la Gema"
+  "key.superheroes.gema_modo": "Cambiar poder de la Gema",
+  "item.superheroes.vacio": "Vacío",
+  "item.superheroes.estrella_cosmica": "Estrella Cósmica",
+  "key.superheroes.arte": "Lanzar Arte Prohibida",
+  "key.superheroes.arte_cambiar": "Cambiar Arte Prohibida",
+  "key.superheroes.cosmico": "Forma cósmica"
 }

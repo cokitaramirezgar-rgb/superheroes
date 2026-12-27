@@ -69,7 +69,8 @@ public final class OpticBlast {
             if (held != null && held.ordinal() == id) release(player);
             return;
         }
-        if (!canUsePower(player) || ULTI.containsKey(uuid)) return;
+        if (!canUsePower(player) || ULTI.containsKey(uuid) || Special.uncontrolled(player)) return;
+        Special.deviate(player);
 
         if (id == 5) {
             if (Skills.use(player, Skill.PULSE)) pulse(player);
@@ -204,7 +205,7 @@ public final class OpticBlast {
         sound(player, SoundEvents.WARDEN_SONIC_BOOM, 1.6F);
     }
 
-    private static void fire(ServerPlayer player, BeamMode mode) {
+    static void fire(ServerPlayer player, BeamMode mode) {
         ServerLevel level = player.serverLevel();
         Vec3 look = player.getLookAngle();
         Vec3 start = player.getEyePosition();
