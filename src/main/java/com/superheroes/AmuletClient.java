@@ -31,20 +31,19 @@ import org.lwjgl.glfw.GLFW;
 public final class AmuletClient {
     private static final KeyMapping USE = new KeyMapping("key.superheroes.gema",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, "key.categories.superheroes");
-    private static final KeyMapping MODE = new KeyMapping("key.superheroes.gema_modo",
-            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, "key.categories.superheroes");
-
     @SubscribeEvent
     public static void keys(RegisterKeyMappingsEvent event) {
         event.register(USE);
-        event.register(MODE);
         NeoForge.EVENT_BUS.addListener(AmuletClient::onTick);
     }
 
     private static void onTick(ClientTickEvent.Post event) {
         if (Minecraft.getInstance().player == null) return;
-        while (USE.consumeClick()) PacketDistributor.sendToServer(new ActionPayload("gem", "use"));
-        while (MODE.consumeClick()) PacketDistributor.sendToServer(new ActionPayload("gem", "mode"));
+        // Agachado + J cambia de poder
+        while (USE.consumeClick()) {
+            PacketDistributor.sendToServer(new ActionPayload("gem",
+                    Minecraft.getInstance().player.isShiftKeyDown() ? "mode" : "use"));
+        }
     }
 
     @SubscribeEvent

@@ -25,14 +25,9 @@ import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = Superheroes.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ZatannaClient {
-    private static final KeyMapping MENU = key("hechizos", GLFW.GLFW_KEY_Z);
-    private static final KeyMapping CAST = key("lanzar", GLFW.GLFW_KEY_C);
+    private static final KeyMapping MENU = key("menu", GLFW.GLFW_KEY_Z);
     private static final KeyMapping MEDITATE = key("meditar", GLFW.GLFW_KEY_B);
     private static final KeyMapping TREE = key("arbol", GLFW.GLFW_KEY_K);
-    private static final KeyMapping[] QUICK = {
-            key("rapido1", GLFW.GLFW_KEY_G), key("rapido2", GLFW.GLFW_KEY_V), key("rapido3", GLFW.GLFW_KEY_H)
-    };
-
     private static int energy, maxEnergy, points, hudTime = -1000;
 
     private static KeyMapping key(String name, int code) {
@@ -42,8 +37,7 @@ public final class ZatannaClient {
 
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
-        for (KeyMapping k : new KeyMapping[] {MENU, CAST, MEDITATE, TREE}) event.register(k);
-        for (KeyMapping k : QUICK) event.register(k);
+        for (KeyMapping k : new KeyMapping[] {MENU, MEDITATE, TREE}) event.register(k);
         NeoForge.EVENT_BUS.addListener(ZatannaClient::onTick);
         NeoForge.EVENT_BUS.addListener(ZatannaClient::onInput);
     }
@@ -64,12 +58,8 @@ public final class ZatannaClient {
     private static void onTick(ClientTickEvent.Post event) {
         if (Minecraft.getInstance().player == null) return;
         while (MENU.consumeClick()) send("menu", "");
-        while (CAST.consumeClick()) send("cast", "");
         while (MEDITATE.consumeClick()) send("meditate", "");
         while (TREE.consumeClick()) send("tree", "");
-        for (int i = 0; i < QUICK.length; i++) {
-            while (QUICK[i].consumeClick()) send("quick", String.valueOf(i + 1));
-        }
     }
 
     private static void onInput(MovementInputUpdateEvent event) {
@@ -98,21 +88,24 @@ public final class ZatannaClient {
                 if (mc.player != null) hudTime = mc.player.tickCount;
             }
             case "game" -> mc.setScreen(new KeyGame(p[0], p[1]));
-            case "menu" -> mc.setScreen(new SpellMenu(List.of(p[2].split(",")), p[3].split(",")));
+            case "menu" -> mc.setScreen(new SkillMenu(p[0], List.of(p[2].split(",")), p[3].split(",")));
             case "tree" -> mc.setScreen(new TreeScreen(p[0], p[1], List.of(p[2].split(","))));
+            case "arts" -> mc.setScreen(new ArtMenu(Integer.parseInt(p[0])));
             default -> ContinuumClient.receive(payload);
         }
     }
 
-    /** Rueda con los hechizos desbloqueados. 1, 2 o 3 sobre uno lo asigna al acceso rapido. */
-    private static final class SpellMenu extends Screen {
+    /** Rueda de habilidades activas. 1, 2 o 3 sobre una la pone en esa tecla. */
+    private static final class SkillMenu extends Screen {
+        private final String hero;
         private final List<String> unlocked;
         private final String[] levels;
         private final List<Button> buttons = new ArrayList<>();
-        private final List<Spell> spells = new ArrayList<>();
+        private List<Skill> skills = List.of();
 
-        SpellMenu(List<String> unlocked, String[] levels) {
-            super(Component.literal("Hechizos"));
+        SkillMenu(String hero, List<String> unlocked, String[] levels) {
+            super(Component.literal("Habilidades"));
+            this.hero = hero;
             this.unlocked = unlocked;
             this.levels = levels;
         }
@@ -120,19 +113,21 @@ public final class ZatannaClient {
         @Override
         protected void init() {
             buttons.clear();
-            spells.clear();
-            for (Spell s : Spell.values()) if (unlocked.contains(s.name())) spells.add(s);
-            for (int i = 0; i < spells.size(); i++) {
-                Spell spell = spells.get(i);
-                double angle = Math.PI * 2 * i / spells.size() - Math.PI / 2;
-                int x = width / 2 + (int) (Math.cos(angle) * 140) - 55;
+            skills = Hotbar.actives(hero, s -> unlocked.contains(s.name()));
+            boolean magi = hero.equals("magi");
+            for (int i = 0; i < skills.size(); i++) {
+                Skill skill = skills.get(i);
+                double angle = Math.PI * 2 * i / skills.size() - Math.PI / 2;
+                int x = width / 2 + (int) (Math.cos(angle) * 140) - 60;
                 int y = height / 2 + (int) (Math.sin(angle) * 90) - 10;
-                buttons.add(addRenderableWidget(Button.builder(
-                        Component.literal(spell.word + " (" + levels[spell.ordinal()] + "/4)"),
-                        button -> {
-                            send("select", spell.name());
-                            onClose();
-                        }).bounds(x, y, 110, 20).build()));
+                String label = magi ? skill.title + " (" + levels[Spell.valueOf(skill.name()).ordinal()] + "/4)"
+                        : skill.title;
+                buttons.add(addRenderableWidget(Button.builder(Component.literal(label), button -> {
+                    if (magi) {
+                        send("select", skill.name());
+                        onClose();
+                    }
+                }).bounds(x, y, 120, 20).build()));
             }
         }
 
@@ -141,7 +136,7 @@ public final class ZatannaClient {
             if (code >= GLFW.GLFW_KEY_1 && code <= GLFW.GLFW_KEY_3) {
                 for (int i = 0; i < buttons.size(); i++) {
                     if (buttons.get(i).isHovered()) {
-                        send("bind", (code - GLFW.GLFW_KEY_1 + 1) + ":" + spells.get(i).name());
+                        send("bind", (code - GLFW.GLFW_KEY_1 + 1) + ":" + skills.get(i).name());
                     }
                 }
                 return true;
@@ -152,8 +147,45 @@ public final class ZatannaClient {
         @Override
         public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
             super.render(g, mouseX, mouseY, partial);
-            g.drawCenteredString(font, "Clic: elegir (C)", width / 2, height / 2 - 10, 0xC080FF);
-            g.drawCenteredString(font, "1 2 3: acceso rápido", width / 2, height / 2 + 4, 0xC080FF);
+            g.drawCenteredString(font, "1 2 3: asignar a una tecla", width / 2, height / 2 - 10, 0xC080FF);
+            if (hero.equals("magi")) {
+                g.drawCenteredString(font, "Clic: elegir para la tecla de ulti", width / 2, height / 2 + 4, 0xC080FF);
+            }
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+            return false;
+        }
+    }
+
+    /** Rueda de Artes Prohibidas aprendidas. */
+    private static final class ArtMenu extends Screen {
+        private final int known;
+
+        ArtMenu(int known) {
+            super(Component.literal("Artes Prohibidas"));
+            this.known = known;
+        }
+
+        @Override
+        protected void init() {
+            for (int i = 0; i < known; i++) {
+                int index = i;
+                double angle = Math.PI * 2 * i / known - Math.PI / 2;
+                int x = width / 2 + (int) (Math.cos(angle) * 130) - 70;
+                int y = height / 2 + (int) (Math.sin(angle) * 80) - 10;
+                addRenderableWidget(Button.builder(Component.literal(Special.Art.values()[i].title), button -> {
+                    send("art_pick", String.valueOf(index));
+                    onClose();
+                }).bounds(x, y, 140, 20).build());
+            }
+        }
+
+        @Override
+        public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+            super.render(g, mouseX, mouseY, partial);
+            g.drawCenteredString(font, title, width / 2, height / 2 - 5, 0x9060C0);
         }
 
         @Override

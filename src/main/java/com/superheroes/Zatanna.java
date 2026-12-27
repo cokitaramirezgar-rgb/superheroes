@@ -110,8 +110,8 @@ public final class Zatanna {
     public static void setClass(ServerPlayer player, String name) {
         tag(player).putString("clase", name);
         removeFlight(player);
-        say(player, name.equals("magi") ? "Eres Homo Magi. K: árbol, Z: hechizos, C: lanzar"
-                : name.isEmpty() ? "Ya no tienes clase" : "Nueva clase: " + name + ". K: árbol, X, B y Z: poderes");
+        say(player, name.equals("magi") ? "Eres Homo Magi. K: árbol, Z: hechizos, R/G/V/X: lanzar"
+                : name.isEmpty() ? "Ya no tienes clase" : "Nueva clase: " + name + ". K: árbol, Z: asignar, R/G/V: habilidades, X: ulti");
     }
 
     private static boolean active(ServerPlayer player) {
@@ -181,31 +181,25 @@ public final class Zatanna {
         return null;
     }
 
-    private static void onAction(ServerPlayer player, String action, String data) {
-        if (Special.onAction(player, action)) return;
+    static void onAction(ServerPlayer player, String action, String data) {
+        if (Special.onAction(player, action, data)) return;
         if (Continuum.onAction(player, action, data)) return;
         // El arbol es comun a las dos clases
         if (action.equals("tree")) { Skills.sendTree(player, "tree"); return; }
         if (action.equals("buy")) { Skills.buy(player, data); return; }
+        // El menu de habilidades es comun a todas las clases
+        if (action.equals("menu")) { Skills.sendTree(player, "menu"); return; }
+        if (action.equals("bind")) { Hotbar.assign(player, data); return; }
         if (!canAct(player)) return;
         CompoundTag tag = tag(player);
 
         switch (action) {
-            case "menu" -> Skills.sendTree(player, "menu");
             case "select" -> {
                 if (spell(data) != null) tag.putString("elegido", data);
             }
-            case "bind" -> {
-                String[] p = data.split(":");
-                if (p.length == 2 && spell(p[1]) != null) {
-                    tag.putString("rapido" + p[0], p[1]);
-                    say(player, spell(p[1]).word + " en el acceso rápido " + p[0]);
-                }
-            }
-            case "quick" -> {
-                Spell quick = spell(tag.getString("rapido" + data));
-                if (quick != null) startCast(player, quick);
-                else say(player, "Acceso vacío: abre Z, apunta a un hechizo y pulsa " + data);
+            case "cast_named" -> {
+                Spell named = spell(data);
+                if (named != null) startCast(player, named);
             }
             case "cast" -> {
                 Spell chosen = spell(tag.getString("elegido"));

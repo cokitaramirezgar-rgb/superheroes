@@ -87,13 +87,8 @@ public final class Powers {
         };
     }
 
-    /** slot 0 = X, 1 = B, 2 = Z */
-    public static void use(ServerPlayer player, int slot) {
-        if (slot < 0 || !player.isAlive() || player.isSpectator() || player.hasEffect(Extras.POSSESSED)) return;
-        List<Skill> mine = new ArrayList<>();
-        for (Skill s : Skill.values()) if (s.hero.equals(Zatanna.heroClass(player))) mine.add(s);
-        if (slot >= mine.size()) return;
-        Skill skill = mine.get(slot);
+    public static void use(ServerPlayer player, Skill skill) {
+        if (!player.isAlive() || player.isSpectator() || player.hasEffect(Extras.POSSESSED)) return;
         if (!Skills.ready(player, skill)) return;
         // Solo se cobra si el poder tuvo efecto
         if (!activate(player, player.serverLevel(), skill)) {

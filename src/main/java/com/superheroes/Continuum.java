@@ -396,7 +396,7 @@ public final class Continuum {
     private static void weaken(ServerPlayer player) {
         OPEN.put(player.getUUID(), player.server.getTickCount() + 20 * 120);
         player.sendSystemMessage(Component.literal(
-                "El continuo temporal se debilita... En Magia Oscura, agáchate y pulsa C (2 minutos)."));
+                "El continuo temporal se debilita... En Magia Oscura, agáchate y pulsa X (2 minutos)."));
         player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.PORTAL_TRIGGER,
                 SoundSource.PLAYERS, 0.6F, 0.7F);
         player.serverLevel().sendParticles(ParticleTypes.REVERSE_PORTAL,

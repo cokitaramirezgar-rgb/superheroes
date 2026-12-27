@@ -48,10 +48,12 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class Special {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Superheroes.MODID);
     private static final DeferredItem<Item> VOID = ITEMS.registerItem("vacio", Special::voidItem, new Item.Properties());
+    static final DeferredItem<VisorItem> GLASSES =
+            ITEMS.registerItem("lentes_rojos", VisorItem::new, new Item.Properties().stacksTo(1));
     private static final DeferredItem<Item> STAR = ITEMS.registerItem("estrella_cosmica", Special::starItem,
             new Item.Properties().stacksTo(1).fireResistant());
 
-    private enum Art {
+    enum Art {
         COLMILLOS("Invocación de colmillos", 30, 8),
         VEX("Sirvientes vex", 50, 45),
         PULSO("Pulso oscuro", 40, 15),
@@ -68,20 +70,16 @@ public final class Special {
         }
     }
 
-    private static final class Outbreak {
-        int ticks, grade;
-    }
-
     private static final ResourceLocation FLY =
             ResourceLocation.fromNamespaceAndPath(Superheroes.MODID, "vuelo_cosmico");
     private static final Map<UUID, Map<Art, Integer>> COOLDOWNS = new HashMap<>();
-    private static final Map<UUID, Outbreak> OUTBREAKS = new HashMap<>();
 
     public static void register(IEventBus modBus) {
         ITEMS.register(modBus);
         modBus.addListener((BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey() == CreativeModeTabs.COMBAT) {
                 event.accept(VOID.get());
+                event.accept(GLASSES.get());
                 event.accept(STAR.get());
             }
         });
@@ -114,7 +112,7 @@ public final class Special {
                         tag.putInt("artes", known + 1);
                         tag.putInt("arte", known);
                         stack.consume(1, player);
-                        say(server, "Aprendiste: " + Art.values()[known].title + " (U lanzar, Y cambiar)");
+                        say(server, "Aprendiste: " + Art.values()[known].title + " (U lanzar, Y elegir)");
                     }
                 }
                 return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
@@ -145,16 +143,19 @@ public final class Special {
 
     // ---------- Acciones ----------
 
-    public static boolean onAction(ServerPlayer player, String action) {
-        if (!action.equals("art_next") && !action.equals("art_cast") && !action.equals("cosmic")) return false;
+    public static boolean onAction(ServerPlayer player, String action, String data) {
+        if (!action.startsWith("art_") && !action.equals("transform")) return false;
         if (!player.isAlive() || player.isSpectator() || player.hasEffect(Extras.POSSESSED)) return true;
         var tag = Zatanna.tag(player);
 
-        if (action.equals("cosmic")) {
+        // Una sola tecla para todas las transformaciones, presentes y futuras
+        if (action.equals("transform")) {
             if (Zatanna.heroClass(player).equals("siphon") && tag.getBoolean("cosmico")) {
                 boolean on = !tag.getBoolean("cosmico_on") && Skills.energy(player) >= 20;
                 tag.putBoolean("cosmico_on", on);
                 say(player, on ? "Forma cósmica activada" : "Forma cósmica desactivada");
+            } else {
+                say(player, "Todavía no tienes ninguna transformación");
             }
             return true;
         }
@@ -164,12 +165,18 @@ public final class Special {
             return true;
         }
         int index = Math.clamp(tag.getInt("arte"), 0, known - 1);
-        if (action.equals("art_next")) {
-            index = (index + 1) % known;
-            tag.putInt("arte", index);
-            say(player, "Arte Prohibida: " + Art.values()[index].title);
-        } else {
-            castArt(player, Art.values()[index]);
+        switch (action) {
+            case "art_menu" -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                    new UiPayload("arts", String.valueOf(known)));
+            case "art_pick" -> {
+                int pick = data.matches("[0-4]") ? Integer.parseInt(data) : -1;
+                if (pick >= 0 && pick < known) {
+                    tag.putInt("arte", pick);
+                    say(player, "Arte Prohibida: " + Art.values()[pick].title);
+                }
+            }
+            case "art_cast" -> castArt(player, Art.values()[index]);
+            default -> { }
         }
         return true;
     }
@@ -240,29 +247,33 @@ public final class Special {
         return true;
     }
 
-    // ---------- Descontrol optico ----------
+    // ---------- Descontrol optico (permanente) ----------
 
+    private static final String[] GRADES = {"ninguno", "leve", "moderado", "grave"};
+
+    private static boolean eyewear(ServerPlayer player) {
+        var head = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
+        return head.is(Superheroes.VISOR.get()) || head.is(GLASSES.get());
+    }
+
+    private static int stage(ServerPlayer player) {
+        return Zatanna.heroClass(player).equals("project") ? Zatanna.tag(player).getInt("descontrol") : 0;
+    }
+
+    /** Desde moderado, sin filtro rojo el rayo no se puede apagar. */
     public static boolean uncontrolled(ServerPlayer player) {
-        return OUTBREAKS.containsKey(player.getUUID());
+        return stage(player) >= 2 && !eyewear(player);
     }
 
-    private static void outbreak(ServerPlayer player, int grade) {
-        if (grade == 1) {
-            Zatanna.tag(player).putBoolean("desvio", true);
-            say(player, "Tu visión tiembla...");
-            return;
-        }
-        Outbreak o = new Outbreak();
-        o.grade = grade;
-        o.ticks = grade == 2 ? 60 : 160;
-        OUTBREAKS.put(player.getUUID(), o);
-        say(player, grade == 2 ? "¡Pierdes el control de tus ojos!" : "¡DESCONTROL ÓPTICO GRAVE!");
+    private static void setStage(ServerPlayer player, int stage) {
+        Zatanna.tag(player).putInt("descontrol", stage);
+        if (stage > 0) say(player, "Descontrol óptico: " + GRADES[stage].toUpperCase() + " (permanente)");
+        else say(player, "Recuperas el control de tus ojos");
     }
 
-    /** Descontrol leve: el siguiente disparo sale desviado. */
+    /** Descontrol leve: sin filtro rojo, cada disparo sale desviado. */
     public static void deviate(ServerPlayer player) {
-        if (!Zatanna.tag(player).getBoolean("desvio")) return;
-        Zatanna.tag(player).remove("desvio");
+        if (stage(player) != 1 || eyewear(player)) return;
         float offset = player.getRandom().nextBoolean() ? 12 : -12;
         player.teleportTo(player.serverLevel(), player.getX(), player.getY(), player.getZ(),
                 player.getYRot() + offset, player.getXRot());
@@ -270,25 +281,30 @@ public final class Special {
 
     private static void onIncoming(LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !event.getSource().is(DamageTypes.FALL)
-                || !Zatanna.heroClass(player).equals("project") || uncontrolled(player)) return;
-        // El visor reduce la probabilidad a la mitad
-        float chance = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)
-                .is(Superheroes.VISOR.get()) ? 0.15F : 0.30F;
-        if (player.getRandom().nextFloat() >= chance) return;
-        float damage = event.getAmount();
-        outbreak(player, damage < 5 ? 1 : damage < 10 ? 2 : 3);
+                || !Zatanna.heroClass(player).equals("project")) return;
+        // La caida despues de un salto con el pulso no cuenta
+        if (Zatanna.tag(player).getLong("salto") > player.level().getGameTime()) {
+            event.setCanceled(true);
+            return;
+        }
+        int stage = stage(player);
+        float roll = player.getRandom().nextFloat();
+        if (stage == 0) {
+            if (roll < 0.005F) setStage(player, 3);
+            else if (roll < 0.305F) setStage(player, 1);
+        } else if (stage == 1) {
+            if (roll < 0.005F) setStage(player, 3);
+            else if (roll < 0.205F) setStage(player, 2);
+        } else if (stage == 2 && roll < 0.45F) {
+            setStage(player, 3);
+        }
     }
 
     private static void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        Outbreak o = OUTBREAKS.get(player.getUUID());
-        if (o != null) {
-            if (!player.isAlive() || !Zatanna.heroClass(player).equals("project") || --o.ticks <= 0) {
-                OUTBREAKS.remove(player.getUUID());
-                if (player.isAlive()) say(player, "Recuperas el control");
-            } else if (o.grade == 2 || o.ticks % 30 < 15) {
-                OpticBlast.fire(player, BeamMode.NORMAL);
-            }
+        // El rayo permanente no gasta energia
+        if (player.isAlive() && !player.isSpectator() && uncontrolled(player)) {
+            OpticBlast.fire(player, stage(player) == 3 ? BeamMode.POTENTE : BeamMode.NORMAL);
         }
 
         var tag = Zatanna.tag(player);
@@ -354,12 +370,12 @@ public final class Special {
 
     private static void onCommands(RegisterCommandsEvent event) {
         var root = Commands.literal("descontrol").requires(s -> s.hasPermission(2));
-        String[] grades = {"leve", "moderado", "grave"};
-        for (int i = 0; i < grades.length; i++) {
-            int grade = i + 1;
-            root.then(Commands.literal(grades[i]).executes(c -> {
+        String[] names = {"reiniciar", "leve", "moderado", "grave"};
+        for (int i = 0; i < names.length; i++) {
+            int grade = i;
+            root.then(Commands.literal(names[i]).executes(c -> {
                 ServerPlayer player = c.getSource().getPlayerOrException();
-                if (Zatanna.heroClass(player).equals("project")) outbreak(player, grade);
+                if (Zatanna.heroClass(player).equals("project")) setStage(player, grade);
                 return 1;
             }));
         }

@@ -31,7 +31,7 @@ public class Superheroes {
         modBus.addListener((RegisterPayloadHandlersEvent event) -> {
             var registrar = event.registrar("2");
             registrar.playToServer(BeamPayload.TYPE, BeamPayload.CODEC,
-                    (payload, context) -> OpticBlast.onKey(context.player(), payload.mode(), payload.down()));
+                    (payload, context) -> Hotbar.onKey(context.player(), payload.mode(), payload.down()));
             registrar.playToClient(BeamFxPayload.TYPE, BeamFxPayload.CODEC,
                     (payload, context) -> ClientBeams.receive(payload));
         });

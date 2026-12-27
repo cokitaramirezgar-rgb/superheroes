@@ -58,12 +58,6 @@ public final class OpticBlast {
         if (!(sender instanceof ServerPlayer player)) return;
         UUID uuid = player.getUUID();
 
-        // Las otras clases usan las mismas teclas: X, B y Z
-        if (Powers.handles(player)) {
-            if (down) Powers.use(player, new int[] {0, 3, 4, 5, 1, 2}[Math.clamp(id, 0, 5)]);
-            return;
-        }
-
         if (!down) {
             BeamMode held = HELD.get(uuid);
             if (held != null && held.ordinal() == id) release(player);
@@ -203,6 +197,14 @@ public final class OpticBlast {
             }
         }
         sound(player, SoundEvents.WARDEN_SONIC_BOOM, 1.6F);
+        // Agachado, el disparo contra el suelo te impulsa
+        if (player.isShiftKeyDown() && !player.hasEffect(Extras.INCAPACITY)) {
+            Vec3 look = player.getLookAngle();
+            player.setDeltaMovement(look.x * 1.4, 1.1, look.z * 1.4);
+            player.hurtMarked = true;
+            // Durante 6 segundos la caida no hace dano
+            Zatanna.tag(player).putLong("salto", player.level().getGameTime() + 120);
+        }
     }
 
     static void fire(ServerPlayer player, BeamMode mode) {

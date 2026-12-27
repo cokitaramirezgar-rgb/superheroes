@@ -14,9 +14,9 @@ import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = Superheroes.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class SpecialClient {
-    private static final String[] ACTIONS = {"art_cast", "art_next", "cosmic"};
+    private static final String[] ACTIONS = {"art_cast", "art_menu", "transform"};
     private static final KeyMapping[] KEYS = {
-            key("arte", GLFW.GLFW_KEY_U), key("arte_cambiar", GLFW.GLFW_KEY_Y), key("cosmico", GLFW.GLFW_KEY_O)
+            key("arte", GLFW.GLFW_KEY_U), key("arte_menu", GLFW.GLFW_KEY_Y), key("transformacion", GLFW.GLFW_KEY_O)
     };
 
     private static KeyMapping key(String name, int code) {
