@@ -100,7 +100,7 @@ public final class ZatannaClient {
             case "game" -> mc.setScreen(new KeyGame(p[0], p[1]));
             case "menu" -> mc.setScreen(new SpellMenu(List.of(p[2].split(",")), p[3].split(",")));
             case "tree" -> mc.setScreen(new TreeScreen(p[0], p[1], List.of(p[2].split(","))));
-            default -> { }
+            default -> ContinuumClient.receive(payload);
         }
     }
 

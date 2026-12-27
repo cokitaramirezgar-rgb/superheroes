@@ -24,6 +24,7 @@ public final class Renderers {
     @SubscribeEvent
     public static void register(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(Extras.BODY.get(), context -> new Mirror<>(context, "ojos"));
+        event.registerEntityRenderer(Continuum.ECHO.get(), context -> new Mirror<>(context, "eco"));
         event.registerEntityRenderer(Extras.DARK.get(), context -> new Mirror<>(context, "sombra"));
     }
 

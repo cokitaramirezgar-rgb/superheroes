@@ -91,6 +91,7 @@ public final class Extras {
         EFFECTS.register(modBus);
         ENTITIES.register(modBus);
         ITEMS.register(modBus);
+        Continuum.register(modBus);
         modBus.addListener((EntityAttributeCreationEvent event) -> {
             event.put(BODY.get(), MindBody.createMobAttributes().build());
             event.put(DARK.get(), DarkSelf.attributes().build());

@@ -30,5 +30,12 @@
   "item.superheroes.emblema_geokinetic": "Emblema Geokinetic",
   "item.superheroes.emblema_chronoguard": "Emblema Chronoguard",
   "item.superheroes.emblema_technocrat": "Emblema Technocrat",
-  "item.superheroes.emblema_siphon": "Emblema Siphon"
+  "item.superheroes.emblema_siphon": "Emblema Siphon",
+  "item.superheroes.gema_tiempo": "Gema del Tiempo",
+  "item.superheroes.chrono_module": "Chrono-Module",
+  "item.superheroes.fosil": "Fósil antiguo",
+  "item.superheroes.reliquia": "Reliquia",
+  "item.superheroes.sello_real": "Sello real",
+  "item.superheroes.componente_futuro": "Componente futurista",
+  "entity.superheroes.eco": "Eco temporal"
 }

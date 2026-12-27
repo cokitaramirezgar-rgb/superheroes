@@ -179,6 +179,7 @@ public final class Zatanna {
     }
 
     private static void onAction(ServerPlayer player, String action, String data) {
+        if (Continuum.onAction(player, action, data)) return;
         // El arbol es comun a las dos clases
         if (action.equals("tree")) { Skills.sendTree(player, "tree"); return; }
         if (action.equals("buy")) { Skills.buy(player, data); return; }
